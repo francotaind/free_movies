@@ -39,6 +39,15 @@ On the VidCore server, step 2 is limited: VidCore only reports play, pause and e
 position. The page still opens VidCore at your saved place and marks titles watched when they end,
 but it can't update where you stopped. Switch back to a VidSrc server to keep saving your place.
 
+## Filters
+
+The Movies, Series, genre and country lists can be filtered by decade, minimum rating, length
+(episode length for series) and original language, in any combination. Filters live in the page
+address (for example `#/movies?decade=1990&rating=7&lang=ko`), so a filtered list can be bookmarked
+or shared, and they carry over when you page through results or pick a genre. A minimum rating
+also requires enough votes (100 for movies, 50 for series) so obscure titles with a handful of votes
+don't crowd the list. Options are in `js/filters.js`.
+
 ## Top 250 series and movies
 
 The **Top 250** page has two lists, series (`#/top`) and movies (`#/top/movies`). Each ranks the 400
@@ -85,6 +94,7 @@ Everything is in `js/config.js`:
 | `js/player.js` | Player loading, progress saving, resume, up next |
 | `js/store.js` | Watch history in `localStorage` |
 | `js/top.js` | Top 250 ranking |
+| `js/filters.js` | List filters |
 | `js/servers.js` | Server menu, player URLs for VidSrc and VidCore |
 | `js/tmdb.js`, `js/vidsrc.js` | TMDB client; VidSrc's latest feed and title info |
 | `css/app.css`, `fonts/` | Styles and the self-hosted Archivo font (SIL Open Font License) |

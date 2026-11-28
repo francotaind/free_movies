@@ -7,6 +7,7 @@ import { mountPlayer } from './player.js';
 import { isEpisode, minutesLeft, percent, resumeSeconds, watchHash } from './store.js';
 import { img, normalizeList, tmdb } from './tmdb.js';
 import { SORTS, sortShows, TOP_SIZE, topShows } from './top.js';
+import { DECADES, discoverParams, filterQuery, hasFilters, LANGUAGES, RATINGS, readFilters, RUNTIMES } from './filters.js';
 import { ago, clock, pageNumber, plural, runtime, today } from './util.js';
 import { latestMovies, titleInfo } from './vidsrc.js';
 
@@ -281,40 +282,76 @@ export async function home(route, store) {
 
 // --- Browsing -------------------------------------------------------------------
 
-async function browse({ heading, path, params, mediaType, page, hashFor, back, chips }) {
+function filterForm(filters, mediaType) {
+  const select = (name, label, anyLabel, options) => html`<label class="field">${label}
+    <select name="${name}" aria-label="${label}">
+      <option value="">${anyLabel}</option>
+      ${options.map(([value, text]) => html`<option value="${value}" ${filters[name] === value ? html`selected` : ''}>${text}</option>`)}
+    </select></label>`;
+  return html`<form class="filters" data-filters aria-label="Filter this list">
+    ${select('decade', 'Decade', 'Any year', DECADES)}
+    ${select('rating', 'Rating', 'Any rating', RATINGS)}
+    ${select('runtime', mediaType === 'tv' ? 'Episode length' : 'Length', 'Any length', RUNTIMES[mediaType] || RUNTIMES.movie)}
+    ${select('lang', 'Language', 'Any language', LANGUAGES)}
+    ${hasFilters(filters) ? html`<button class="btn btn--small btn--quiet" type="button" data-clear-filters>Clear filters</button>` : ''}
+  </form>`;
+}
+
+/**
+ * A paged, filterable poster grid. `base` is the page's address without a
+ * query; `path`/`params` the TMDB list behind it when no filter is set.
+ */
+async function browse({ heading, path, params = {}, mediaType, route, base, back, chips }) {
+  const page = pageNumber(route.query.get('page'));
+  const filters = readFilters(route.query, mediaType);
+  const filtered = hasFilters(filters);
+  // The "popular" lists can't be filtered; /discover sorted by popularity can.
+  const source = filtered && !path.startsWith('/discover/') ? `/discover/${mediaType}` : path;
+  const query = filterQuery(filters);
+  const hashFor = (p) => `${base}?${query ? `${query}&` : ''}page=${p}`;
   const [data, genres] = await Promise.all([
-    tmdb(path, { ...params, page }),
+    tmdb(source, { ...params, ...(filtered ? { sort_by: 'popularity.desc', ...discoverParams(filters, mediaType) } : {}), page }),
     chips ? tmdb(`/genre/${mediaType}/list`).catch(() => null) : null,
   ]);
   const items = normalizeList(data.results, mediaType);
+  const keep = query ? `?${query}` : '';
   return {
     title: heading,
     body: html`<div class="page">
       ${back ? html`<a class="back-link" href="${back.hash}">&lsaquo; ${back.label}</a>` : ''}
       <div class="page__head"><h1 class="page__title display">${heading}</h1></div>
       ${genres && genres.genres ? html`<nav class="filter-bar" aria-label="Genres">
-        <span class="chip" aria-current="true">Popular</span>
-        ${genres.genres.map((g) => html`<a class="chip" href="#/genre/${mediaType}/${g.id}/${encodeURIComponent(g.name)}">${g.name}</a>`)}
+        <span class="chip" aria-current="true">${filtered ? 'All genres' : 'Popular'}</span>
+        ${genres.genres.map((g) => html`<a class="chip" href="#/genre/${mediaType}/${g.id}/${encodeURIComponent(g.name)}${keep}">${g.name}</a>`)}
       </nav>` : ''}
+      ${filterForm(filters, mediaType)}
       ${items.length
         ? html`<div class="grid">${items.map((item) => card(item))}</div>${pager(page, data.total_pages, hashFor)}`
-        : empty('Nothing here yet', 'No titles match this list. Try another genre or country.')}
+        : filtered
+          ? empty('Nothing matches these filters', 'Try a wider decade, a lower rating, or any language. ',
+            html`<br><a class="btn" href="${base}">Clear filters</a>`)
+          : empty('Nothing here yet', 'No titles match this list. Try another genre or country.')}
     </div>`,
+    mount(root) {
+      const form = root.querySelector('[data-filters]');
+      if (!form) return;
+      const go = (next) => {
+        const q = filterQuery(next);
+        window.location.hash = q ? `${base}?${q}` : base; // back to page 1
+      };
+      form.addEventListener('change', () => go(Object.fromEntries(new FormData(form))));
+      const clear = form.querySelector('[data-clear-filters]');
+      if (clear) clear.addEventListener('click', () => go({}));
+    },
   };
 }
 
 export function movies(route) {
-  return browse({
-    heading: 'Movies', path: '/movie/popular', mediaType: 'movie', chips: true,
-    page: pageNumber(route.query.get('page')), hashFor: (p) => `#/movies?page=${p}`,
-  });
+  return browse({ heading: 'Movies', path: '/movie/popular', mediaType: 'movie', chips: true, route, base: '#/movies' });
 }
 
 export function series(route) {
-  return browse({
-    heading: 'Series', path: '/tv/popular', mediaType: 'tv', chips: true,
-    page: pageNumber(route.query.get('page')), hashFor: (p) => `#/series?page=${p}`,
-  });
+  return browse({ heading: 'Series', path: '/tv/popular', mediaType: 'tv', chips: true, route, base: '#/series' });
 }
 
 export function genre(route) {
@@ -322,9 +359,8 @@ export function genre(route) {
   if (!/^\d+$/.test(id)) return notFound();
   return browse({
     heading: `${name || 'Genre'} ${mediaType === 'tv' ? 'series' : 'movies'}`,
-    path: `/discover/${mediaType}`, params: { with_genres: id }, mediaType,
-    page: pageNumber(route.query.get('page')),
-    hashFor: (p) => `#/genre/${mediaType}/${id}/${encodeURIComponent(name)}?page=${p}`,
+    path: `/discover/${mediaType}`, params: { with_genres: id }, mediaType, route,
+    base: `#/genre/${mediaType}/${id}/${encodeURIComponent(name)}`,
     back: { hash: '#/genres', label: 'All genres' },
   });
 }
@@ -334,8 +370,8 @@ export function country(route) {
   if (!/^[A-Z]{2}$/.test(code)) return notFound();
   return browse({
     heading: `Movies from ${COUNTRIES[code] || code}`,
-    path: '/discover/movie', params: { with_origin_country: code }, mediaType: 'movie',
-    page: pageNumber(route.query.get('page')), hashFor: (p) => `#/country/${code}?page=${p}`,
+    path: '/discover/movie', params: { with_origin_country: code }, mediaType: 'movie', route,
+    base: `#/country/${code}`,
     back: { hash: '#/countries', label: 'All countries' },
   });
 }

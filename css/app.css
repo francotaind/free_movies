@@ -427,6 +427,8 @@ a.episode__link:hover { background: rgba(255, 255, 255, 0.045); }
 .subhead:first-of-type { margin-top: 0; }
 .filter-bar { display: flex; gap: 0.5rem; overflow-x: auto; margin-bottom: 1.75rem; padding-bottom: 0.25rem; scrollbar-width: none; }
 .filter-bar::-webkit-scrollbar { display: none; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.25rem; margin: -0.75rem 0 1.75rem; }
+.filters .field select { min-width: 8.5rem; }
 
 .pager { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 2.5rem; color: var(--muted); }
 

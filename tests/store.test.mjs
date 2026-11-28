@@ -239,3 +239,20 @@ test('Top 250 ranking works for movies (title and release date)', async () => {
   assert.equal(row.year, '1994');
   assert.equal(row.rating, 9.3);
 });
+
+test('list filters: read from the address, turned into TMDB discover parameters', async () => {
+  const { discoverParams, filterQuery, hasFilters, readFilters } = await import('../js/filters.js');
+  const f = readFilters(new URLSearchParams('decade=1990&rating=7&runtime=long&lang=ko&page=3&bogus=1'), 'movie');
+  assert.deepEqual(f, { decade: '1990', rating: '7', runtime: 'long', lang: 'ko' });
+  assert.equal(filterQuery(f), 'decade=1990&rating=7&runtime=long&lang=ko');
+  assert.deepEqual(discoverParams(f, 'movie'), {
+    'primary_release_date.gte': '1990-01-01', 'primary_release_date.lte': '1999-12-31',
+    'vote_average.gte': '7', 'vote_count.gte': 100, 'with_runtime.gte': 121, with_original_language: 'ko',
+  });
+  assert.deepEqual(discoverParams({ decade: 'old', rating: '', runtime: 'short', lang: '' }, 'tv'), {
+    'first_air_date.lte': '1949-12-31', 'with_runtime.lte': 29,
+  });
+  const junk = readFilters(new URLSearchParams('decade=1993&rating=9.9&runtime=epic&lang=xx'), 'tv');
+  assert.equal(hasFilters(junk), false);
+  assert.equal(filterQuery(junk), '');
+});
