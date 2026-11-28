@@ -19,7 +19,7 @@ const ROUTES = [
   [/^country\/[^/]+$/, views.country, 'countries'],
   [/^search$/, views.search, ''],
   [/^history$/, views.history, 'history'],
-  [/^top$/, views.top, 'top'],
+  [/^top(\/movies)?$/, views.top, 'top'],
   [new RegExp(`^movie/${id}$`), views.movieDetail, 'movies'],
   [new RegExp(`^movie/${id}/watch$`), views.movieWatch, 'movies'],
   [new RegExp(`^tv/${id}$`), views.tvDetail, 'series'],

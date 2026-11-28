@@ -230,3 +230,12 @@ test('Top 250 ranking: IMDb rating preferred, few votes shrunk, unplayable left 
   assert.deepEqual(sortShows(rows, 'votes').map((r) => r.title), ['Many votes', 'Hot now', 'Few votes']);
   assert.equal(rankShows(shows, imdb, 2).length, 2);
 });
+
+test('Top 250 ranking works for movies (title and release date)', async () => {
+  const { rankShows } = await import('../js/top.js');
+  const [row] = rankShows([{ id: 9, title: 'A Film', release_date: '1994-09-23', vote_average: 8.7, vote_count: 28000, popularity: 80 }],
+    new Map([[9, 9.3]]), 250, 3000);
+  assert.equal(row.title, 'A Film');
+  assert.equal(row.year, '1994');
+  assert.equal(row.rating, 9.3);
+});

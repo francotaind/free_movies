@@ -39,17 +39,18 @@ On the VidCore server, step 2 is limited: VidCore only reports play, pause and e
 position. The page still opens VidCore at your saved place and marks titles watched when they end,
 but it can't update where you stopped. Switch back to a VidSrc server to keep saving your place.
 
-## Top 250 series
+## Top 250 series and movies
 
-The **Top 250** page ranks the 400 most-rated series on TMDB (news and talk shows left out) by an
-overall score out of 100:
+The **Top 250** page has two lists, series (`#/top`) and movies (`#/top/movies`). Each ranks the 400
+most-rated titles of its kind on TMDB (news and talk shows left out of series) by an overall score
+out of 100:
 
 - **80% rating**: the IMDb rating where VidSrc's info endpoint has one, otherwise TMDB's, pulled
-  toward the average when a show has few votes (the weighted-rating method IMDb describes for its
+  toward the average when a title has few votes (series need 1,000 votes to count fully, movies 3,000) (the weighted-rating method IMDb describes for its
   own Top 250), so a 9.6 from 40 votes doesn't outrank an 8.9 from 20,000.
 - **20% popularity**: TMDB's current popularity, on a log scale.
 
-Shows VidSrc doesn't have are left out, since they can't be played here. Viewers can re-sort by
+Titles VidSrc doesn't have are left out, since they can't be played here. Viewers can re-sort by
 rating, number of ratings or popularity. The list is built in the visitor's browser and cached
 there for a day. Rating counts are TMDB's, because there's no free IMDb API a browser can call.
 Tune the weights in `js/top.js`.

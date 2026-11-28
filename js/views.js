@@ -668,7 +668,7 @@ export function history(route, store) {
   };
 }
 
-// --- Top 250 series -------------------------------------------------------------
+// --- Top 250 series and movies -------------------------------------------------------------
 
 function compact(n) {
   if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
@@ -676,14 +676,14 @@ function compact(n) {
   return String(n);
 }
 
-function topList(rows) {
+function topList(rows, mediaType) {
   return html`<ol class="ranked">${rows.map((show, index) => html`<li class="ranked__item">
     <span class="ranked__num">${index + 1}</span>
-    <a class="ranked__art" href="#/tv/${show.id}" tabindex="-1" aria-hidden="true">
+    <a class="ranked__art" href="#/${mediaType}/${show.id}" tabindex="-1" aria-hidden="true">
       ${show.poster_path ? html`<img src="${img(show.poster_path, 'w154')}" alt="" loading="lazy" width="154" height="231">` : ''}
     </a>
     <div class="ranked__body">
-      <a class="ranked__title" href="#/tv/${show.id}">${show.title}</a>
+      <a class="ranked__title" href="#/${mediaType}/${show.id}">${show.title}</a>
       <div class="ranked__meta">
         ${show.year ? html`<span>${show.year}</span>` : ''}
         <span>${STAR} <strong>${show.rating.toFixed(1)}</strong> ${show.imdbRating ? 'IMDb' : 'TMDB'}</span>
@@ -696,27 +696,37 @@ function topList(rows) {
 
 export function top(route) {
   const sort = SORTS[route.query.get('sort')] ? route.query.get('sort') : 'score';
+  const mediaType = route.segments[1] === 'movies' ? 'movie' : 'tv';
+  const noun = mediaType === 'movie' ? 'movies' : 'series';
+  const base = mediaType === 'movie' ? '#/top/movies' : '#/top';
+  const sortQuery = sort === 'score' ? '' : `?sort=${sort}`;
   return {
-    title: 'Top 250 series',
+    title: `Top 250 ${noun}`,
     body: html`<div class="page">
-      <div class="page__head"><h1 class="page__title display">Top ${TOP_SIZE} series</h1></div>
+      <div class="page__head">
+        <h1 class="page__title display">Top ${TOP_SIZE} ${noun}</h1>
+        <nav class="tabs" aria-label="List">
+          ${mediaType === 'tv' ? html`<span class="chip" aria-current="true">Series</span>` : html`<a class="chip" href="#/top${sortQuery}">Series</a>`}
+          ${mediaType === 'movie' ? html`<span class="chip" aria-current="true">Movies</span>` : html`<a class="chip" href="#/top/movies${sortQuery}">Movies</a>`}
+        </nav>
+      </div>
       <p class="page__lede">Ranked by rating, how many people rated it, and how popular it is now.
         Ratings are IMDb's where available; rating counts and popularity are TMDB's. Updated daily.</p>
       <nav class="filter-bar" aria-label="Sort by">${Object.entries(SORTS).map(([key, { label }]) => (key === sort
         ? html`<span class="chip" aria-current="true">${label}</span>`
-        : html`<a class="chip" href="#/top?sort=${key}">${label}</a>`))}</nav>
-      <div data-top><p class="empty" role="status"><strong>Ranking shows</strong><span data-top-progress>Fetching the most-rated series…</span></p></div>
+        : html`<a class="chip" href="${base}?sort=${key}">${label}</a>`))}</nav>
+      <div data-top><p class="empty" role="status"><strong>Ranking ${noun}</strong><span data-top-progress>Fetching the most-rated ${noun}…</span></p></div>
     </div>`,
     mount(root, isCurrent) {
       const slot = root.querySelector('[data-top]');
       const progress = root.querySelector('[data-top-progress]');
-      topShows((done, total) => {
+      topShows(mediaType, (done, total) => {
         if (isCurrent() && progress) progress.textContent = `Checking IMDb ratings: ${done} of ${total}`;
       }).then(({ rows }) => {
         if (!isCurrent()) return;
         slot.innerHTML = rows.length
-          ? topList(sortShows(rows, sort)).toString()
-          : empty('The ranking is empty', 'No series could be ranked right now. Reload the page in a moment.').toString();
+          ? topList(sortShows(rows, sort), mediaType).toString()
+          : empty('The ranking is empty', `No ${noun} could be ranked right now. Reload the page in a moment.`).toString();
       }).catch(() => {
         if (!isCurrent()) return;
         slot.innerHTML = empty("The ranking didn't load", "TMDB isn't responding, or you're offline. ",
