@@ -39,6 +39,21 @@ On the VidCore server, step 2 is limited: VidCore only reports play, pause and e
 position. The page still opens VidCore at your saved place and marks titles watched when they end,
 but it can't update where you stopped. Switch back to a VidSrc server to keep saving your place.
 
+## Top 250 series
+
+The **Top 250** page ranks the 400 most-rated series on TMDB (news and talk shows left out) by an
+overall score out of 100:
+
+- **80% rating**: the IMDb rating where VidSrc's info endpoint has one, otherwise TMDB's, pulled
+  toward the average when a show has few votes (the weighted-rating method IMDb describes for its
+  own Top 250), so a 9.6 from 40 votes doesn't outrank an 8.9 from 20,000.
+- **20% popularity**: TMDB's current popularity, on a log scale.
+
+Shows VidSrc doesn't have are left out, since they can't be played here. Viewers can re-sort by
+rating, number of ratings or popularity. The list is built in the visitor's browser and cached
+there for a day. Rating counts are TMDB's, because there's no free IMDb API a browser can call.
+Tune the weights in `js/top.js`.
+
 ## Where VidSrc is used
 
 | VidSrc API | Used for |
@@ -47,7 +62,7 @@ but it can't update where you stopped. Switch back to a VidSrc server to keep sa
 | `startAt`, `autoplay`, `autonext` parameters | Resume, and letting this site handle "next episode" |
 | `PLAYER_EVENT` messages | Saving progress, marking titles watched, the up-next countdown |
 | `/movies/latest/page-1.json` | The "Just added" row on the home page (left out if the browser can't read the feed) |
-| `/info/{movie\|tv}/{id}.json` | The quality badge on title pages, and a warning when a title is missing |
+| `/info/{movie\|tv}/{id}.json` | The quality badge on title pages, a warning when a title is missing, and IMDb ratings for the Top 250 |
 
 ## Settings
 
@@ -68,6 +83,7 @@ Everything is in `js/config.js`:
 | `js/views.js` | One function per page |
 | `js/player.js` | Player loading, progress saving, resume, up next |
 | `js/store.js` | Watch history in `localStorage` |
+| `js/top.js` | Top 250 ranking |
 | `js/servers.js` | Server menu, player URLs for VidSrc and VidCore |
 | `js/tmdb.js`, `js/vidsrc.js` | TMDB client; VidSrc's latest feed and title info |
 | `css/app.css`, `fonts/` | Styles and the self-hosted Archivo font (SIL Open Font License) |

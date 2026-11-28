@@ -206,3 +206,27 @@ test('player URLs follow each provider', async () => {
   assert.equal(embedUrl(vidcore, 'movie', 603, null, null, 0), 'https://vidcore.org/embed/movie/603?autoplay=true');
   assert.equal(embedUrl(vidcore, 'tv', 1399, 1, 2, 300), 'https://vidcore.org/embed/tv/1399/1/2?autoplay=true&startAt=300');
 });
+
+test('Top 250 ranking: IMDb rating preferred, few votes shrunk, unplayable left out', async () => {
+  const { rankShows, sortShows } = await import('../js/top.js');
+  const shows = [
+    { id: 1, name: 'Many votes', vote_average: 8.6, vote_count: 20000, popularity: 50, first_air_date: '2008-01-20' },
+    { id: 2, name: 'Few votes', vote_average: 9.6, vote_count: 40, popularity: 50 },
+    { id: 3, name: 'Hot now', vote_average: 8.0, vote_count: 9000, popularity: 900 },
+    { id: 4, name: 'Not on VidSrc', vote_average: 9.9, vote_count: 50000, popularity: 900 },
+    { id: 5, name: 'No votes', vote_average: 8, vote_count: 0, popularity: 10 },
+    { id: 1, name: 'Duplicate', vote_average: 1, vote_count: 1, popularity: 1 },
+  ];
+  const imdb = new Map([[1, 9.5], [4, false]]);
+  const rows = rankShows(shows, imdb);
+  assert.deepEqual(rows.map((r) => r.title), ['Many votes', 'Hot now', 'Few votes']);
+  assert.equal(rows[0].rating, 9.5);
+  assert.equal(rows[0].imdbRating, 9.5);
+  assert.equal(rows[1].imdbRating, null);
+  assert.equal(rows[0].year, '2008');
+  assert.deepEqual(rows.map((r) => r.rank), [1, 2, 3]);
+  assert.deepEqual(sortShows(rows, 'rating').map((r) => r.title), ['Few votes', 'Many votes', 'Hot now']);
+  assert.deepEqual(sortShows(rows, 'popular').map((r) => r.title), ['Hot now', 'Many votes', 'Few votes']);
+  assert.deepEqual(sortShows(rows, 'votes').map((r) => r.title), ['Many votes', 'Hot now', 'Few votes']);
+  assert.equal(rankShows(shows, imdb, 2).length, 2);
+});
