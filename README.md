@@ -51,6 +51,13 @@ It has to be served over HTTP; opening `index.html` straight from disk won't loa
    "Start from the beginning" clears the saved position.
 4. A title past 92% counts as watched. A finished episode puts the next one in "Continue watching".
 
+**Autoplay to the next episode** (on by default, with an Autoplay switch in the player bar): on
+VidSrc servers the player goes on to the next episode itself (`autonext=1`), in the same player, so
+there's no Play button to press again. The page follows it, updating the address, the title bar,
+the episodes panel and the watch history. If the player stays put for 15 seconds after an episode
+ends, an "Up next" countdown loads the next episode instead. VidCore has no autonext, so there the
+countdown is always used.
+
 On the VidCore server, step 2 is limited: VidCore only reports play, pause and end, not the
 position. The page still opens VidCore at your saved place and marks titles watched when they end,
 but it can't update where you stopped. Switch back to a VidSrc server to keep saving your place.

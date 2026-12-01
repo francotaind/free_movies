@@ -10,11 +10,19 @@
 // and finished but your place isn't updated.
 //
 // Both take ?startAt=<seconds> to open at a saved position.
-import { currentServer, embedUrl, readVidcoreEvent, setServer } from './servers.js';
+//
+// Autoplay to the next episode: on VidSrc the player does it itself
+// (autonext=1), staying in the same player, and this page follows along,
+// updating the address, the title bar and the history. VidCore has no
+// autonext, so there an "Up next" countdown loads the next episode's page.
+import { autoplayNext, currentServer, embedUrl, readVidcoreEvent, setAutoplayNext, setServer } from './servers.js';
 import { MIN_RESUME_SECONDS, resumeSeconds } from './store.js';
 import { clock } from './util.js';
 
 const UP_NEXT_SECONDS = 8;
+// After VidSrc reports the end, wait this long for its own autoplay to start
+// the next episode before offering ours.
+const AUTONEXT_GRACE_MS = 15000;
 const STATUSES = ['playing', 'paused', 'seeked', 'completed'];
 
 function number(value) {
@@ -40,12 +48,18 @@ export function mountPlayer(root, title, store) {
   const resumeTime = root.querySelector('[data-resume-time]');
   const restartButton = root.querySelector('[data-restart]');
   const upNext = root.querySelector('[data-up-next]');
+  const autoplayToggle = root.querySelector('[data-autoplay]');
+  const tv = title.mediaType === 'tv';
 
   let startedAt = 0;     // the startAt we asked the player for
   let settled = true;    // false until the player has caught up to startedAt
   let loadedAt = 0;
   let latest = null;     // newest position reported by the player
   let countdown = null;
+  let justEnded = false; // the current episode just finished
+  let graceTimer = null;
+  let staleReport = null; // an episode number the player keeps sending after it silently moved on
+  let server = currentServer();
 
   function load(startAt) {
     startedAt = Math.max(0, Math.floor(startAt || 0));
@@ -54,14 +68,30 @@ export function mountPlayer(root, title, store) {
     // Swap in a fresh frame instead of changing src: re-pointing a loaded frame
     // adds a step to the browser's history, which would break the Back button.
     const fresh = frame.cloneNode(false);
-    const server = currentServer();
-    fresh.src = embedUrl(server, title.mediaType, title.tmdbId, title.season, title.episode, startedAt);
+    server = currentServer();
+    fresh.src = embedUrl(server, title.mediaType, title.tmdbId, title.season, title.episode, startedAt, {
+      autonext: tv && autoplayNext(),
+    });
     frame.replaceWith(fresh);
     frame = fresh;
     resumeBar.hidden = startedAt === 0;
     resumeTime.textContent = clock(startedAt);
     serverNote.hidden = server.provider !== 'vidcore';
+    justEnded = false;
     hideUpNext();
+  }
+
+  /** VidSrc moved on to another episode inside the player: follow it. */
+  function followEpisode(season, episode) {
+    title.season = season;
+    title.episode = episode;
+    justEnded = false;
+    startedAt = 0;
+    settled = true;
+    latest = null;
+    resumeBar.hidden = true;
+    hideUpNext();
+    if (title.onEpisodeChange) title.onEpisodeChange(season, episode);
   }
 
   // True when a message came from the player frame or a frame nested in it.
@@ -104,14 +134,31 @@ export function mountPlayer(root, title, store) {
       else return;
     }
 
-    const tv = title.mediaType === 'tv';
+    if (tv) {
+      let season = wholeNumber(info.season) || title.season;
+      let episode = wholeNumber(info.episode) || title.episode;
+      if (staleReport && season === staleReport.season && episode === staleReport.episode) {
+        season = title.season; // still the old number: we already know better
+        episode = title.episode;
+      } else {
+        staleReport = null;
+      }
+      if (season !== title.season || episode !== title.episode) {
+        // Autoplay, or the viewer picked an episode in the player's own menu.
+        followEpisode(season, episode);
+      } else if (justEnded && status === 'playing' && progress < 60 && title.next) {
+        // Playing again from the start right after the end: the player went on
+        // to the next episode without saying so. Don't file it under this one.
+        staleReport = { season: title.season, episode: title.episode };
+        followEpisode(title.next.season, title.next.episode);
+      }
+    }
     latest = {
       status,
       progress,
       duration: number(data.player_duration) || (latest ? latest.duration : 0),
-      // The viewer may have changed episode inside the player.
-      season: tv ? (wholeNumber(info.season) || title.season) : null,
-      episode: tv ? (wholeNumber(info.episode) || title.episode) : null,
+      season: tv ? title.season : null,
+      episode: tv ? title.episode : null,
     };
     store.setProgress(title.mediaType, title.tmdbId, latest.season, latest.episode, {
       progress: latest.progress,
@@ -120,8 +167,20 @@ export function mountPlayer(root, title, store) {
     });
 
     if (status === 'playing' && progress > startedAt + 60) resumeBar.hidden = true;
-    if (status === 'completed') showUpNext();
+    if (status === 'completed') onEnded();
     else if (status === 'playing' || status === 'seeked') hideUpNext();
+  }
+
+  function onEnded() {
+    justEnded = true;
+    if (!tv || !title.next || !autoplayNext()) return;
+    if (server.provider === 'vidcore') {
+      showUpNext();
+      return;
+    }
+    // VidSrc plays the next episode itself; step in only if it doesn't.
+    clearTimeout(graceTimer);
+    graceTimer = setTimeout(() => { if (justEnded) showUpNext(); }, AUTONEXT_GRACE_MS);
   }
 
   // VidCore says when playback starts, pauses and ends, but not where. Save a
@@ -135,7 +194,7 @@ export function mountPlayer(root, title, store) {
         finished: true,
       });
       latest = { status, progress: progress || 0, duration: duration || 0, season: title.season, episode: title.episode };
-      showUpNext();
+      onEnded();
       return;
     }
     hideUpNext();
@@ -149,6 +208,8 @@ export function mountPlayer(root, title, store) {
   }
 
   function hideUpNext() {
+    clearTimeout(graceTimer);
+    graceTimer = null;
     if (countdown) { clearInterval(countdown); countdown = null; }
     upNext.hidden = true;
   }
@@ -156,6 +217,8 @@ export function mountPlayer(root, title, store) {
   function showUpNext() {
     if (!title.next || !upNext.hidden) return;
     const count = upNext.querySelector('[data-up-next-count]');
+    upNext.querySelector('[data-up-next-title]').textContent = title.next.label;
+    upNext.querySelector('[data-up-next-go]').href = title.next.hash;
     let remaining = UP_NEXT_SECONDS;
     count.textContent = remaining;
     upNext.hidden = false;
@@ -177,11 +240,21 @@ export function mountPlayer(root, title, store) {
     load(0);
   }
 
-  function onMirrorChange() {
-    setServer(mirrorSelect.value);
-    // Keep your place across servers.
+  // Reload the player where you are, after a server or autoplay change.
+  function reloadInPlace() {
     const position = latest && latest.status !== 'completed' ? latest.progress : startedAt;
     load(position >= MIN_RESUME_SECONDS ? position : 0);
+  }
+
+  function onMirrorChange() {
+    setServer(mirrorSelect.value);
+    reloadInPlace();
+  }
+
+  function onAutoplayChange() {
+    setAutoplayNext(autoplayToggle.checked);
+    // VidSrc reads autonext when the player loads.
+    if (server.provider !== 'vidcore') reloadInPlace();
   }
 
   window.addEventListener('message', onMessage);
@@ -189,6 +262,10 @@ export function mountPlayer(root, title, store) {
   mirrorSelect.value = currentServer().id;
   mirrorSelect.addEventListener('change', onMirrorChange);
   upNext.querySelector('[data-up-next-cancel]').addEventListener('click', hideUpNext);
+  if (autoplayToggle) {
+    autoplayToggle.checked = autoplayNext();
+    autoplayToggle.addEventListener('change', onAutoplayChange);
+  }
 
   load(resumeSeconds(store.get(title.mediaType, title.tmdbId, title.season, title.episode)));
 

@@ -292,3 +292,10 @@ test('My List: add, remove, newest first, survives bad storage', async () => {
   assert.deepEqual(list.all(), []);
   assert.deepEqual(createMyList(fakeStorage({ 'fm:mylist:v1': '{oops' })).all(), []);
 });
+
+test('VidSrc autonext is on only when asked', async () => {
+  const { embedUrl } = await import('../js/servers.js');
+  const vidsrc = { provider: 'vidsrc', host: 'https://vsembed.ru' };
+  assert.equal(embedUrl(vidsrc, 'tv', 1399, 1, 2, 0, { autonext: true }), 'https://vsembed.ru/embed/tv/1399/1/2?autoplay=1&autonext=1');
+  assert.equal(embedUrl(vidsrc, 'movie', 603, null, null, 0, { autonext: true }), 'https://vsembed.ru/embed/movie/603?autoplay=1');
+});

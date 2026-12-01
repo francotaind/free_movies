@@ -67,6 +67,17 @@ let renderedBase = null;
 let lastPath = null;
 let inAppSteps = 0;     // how many addresses this tab has moved through here
 let modalFromClick = false;
+
+/**
+ * Change the address without reloading the page, for when the page itself
+ * moved on (the player autoplaying the next episode).
+ */
+ctx.followAddress = (hash) => {
+  window.history.replaceState(window.history.state, '', hash);
+  const route = parseHash();
+  renderedBase = route.base;
+  lastPath = route.path;
+};
 let listChanged = false;   // a My List change to show once the pop-up or preview is gone
 
 const modal = createModal({

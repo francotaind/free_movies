@@ -7,6 +7,16 @@
 import { SERVERS, VIDSRC_MIRRORS } from './config.js';
 
 const SERVER_KEY = 'fm:mirror'; // the name predates VidCore; kept so saved choices still apply
+const AUTOPLAY_KEY = 'fm:autoplay-next';
+
+/** Whether episodes play one after another. On unless the viewer turned it off. */
+export function autoplayNext() {
+  try { return localStorage.getItem(AUTOPLAY_KEY) !== 'off'; } catch (error) { return true; }
+}
+
+export function setAutoplayNext(on) {
+  try { localStorage.setItem(AUTOPLAY_KEY, on ? 'on' : 'off'); } catch (error) { /* storage blocked */ }
+}
 
 export function currentServer() {
   let saved = null;
@@ -31,14 +41,18 @@ export function embedPath(mediaType, tmdbId, season, episode) {
   return season && episode ? `/embed/tv/${tmdbId}/${season}/${episode}` : `/embed/tv/${tmdbId}`;
 }
 
-/** Full player URL. `startAt` (seconds) resumes playback from a saved position. */
-export function embedUrl(server, mediaType, tmdbId, season, episode, startAt = 0) {
+/**
+ * Full player URL. `startAt` (seconds) resumes playback from a saved
+ * position. With `autonext`, VidSrc's player goes on to the next episode by
+ * itself, in the same player, so there's no Play button to press again.
+ */
+export function embedUrl(server, mediaType, tmdbId, season, episode, startAt = 0, { autonext = false } = {}) {
   const params = [];
   if (server.provider === 'vidcore') {
     params.push('autoplay=true');
   } else {
     params.push('autoplay=1');
-    if (mediaType === 'tv') params.push('autonext=0'); // the watch page handles "next episode"
+    if (mediaType === 'tv') params.push(`autonext=${autonext ? 1 : 0}`);
   }
   if (startAt > 0) params.push(`startAt=${Math.floor(startAt)}`);
   return `${server.host}${embedPath(mediaType, tmdbId, season, episode)}?${params.join('&')}`;

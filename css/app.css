@@ -509,6 +509,13 @@ a.episode__link:hover .episode__play { opacity: 1; }
 .watch-bar__title strong { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; }
 .watch-bar__title span { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
 .watch-bar__controls { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.switch { display: inline-flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem; color: var(--muted); }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch__track { position: relative; width: 2.2rem; height: 1.25rem; border-radius: 999px; background: rgba(255, 255, 255, 0.25); transition: background-color 0.15s; }
+.switch__track::after { content: ""; position: absolute; top: 0.15rem; left: 0.15rem; width: 0.95rem; height: 0.95rem; border-radius: 50%; background: var(--text); transition: transform 0.15s; }
+.switch input:checked + .switch__track { background: var(--accent); }
+.switch input:checked + .switch__track::after { transform: translateX(0.95rem); }
+.switch input:focus-visible + .switch__track { outline: 2px solid var(--text); outline-offset: 2px; }
 .player--full { position: relative; flex: 1; min-height: 0; background: #000; }
 .player--full iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .toast {
@@ -600,7 +607,7 @@ a.episode__link:hover .episode__play { opacity: 1; }
   .fgroup { grid-template-columns: 1fr; gap: 0.4rem; }
   .filter-summary__sort { margin-left: 0; width: 100%; }
   .watch-bar__title span, .watch-bar__controls .btn span, .watch-bar__server { font-size: 0.85rem; }
-  .watch-bar__controls .btn span { display: none; }
+  .watch-bar__controls .btn span, .switch__label { display: none; }
   .history__item { grid-template-columns: 7rem 1fr; }
   .history__actions { grid-column: 1 / -1; justify-content: flex-end; }
   .ranked__item { grid-template-columns: 2rem 3rem 1fr; gap: 0.75rem; }

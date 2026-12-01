@@ -247,7 +247,8 @@ export const tvDetail = (route, ctx) => titlePage(route, ctx, 'tv');
 
 // --- Watch pages: the player fills the screen -----------------------------------
 
-function watchPage({ heading, title, subtitle, next, drawer, ctx }) {
+function watchPage({ heading, title, subtitle, drawer, ctx }) {
+  const next = title.next;
   return {
     title: heading,
     fullscreen: true,
@@ -256,11 +257,14 @@ function watchPage({ heading, title, subtitle, next, drawer, ctx }) {
         <a class="watch-bar__back" href="${titleHash(title.mediaType, title.tmdbId)}" data-action="watch-back" aria-label="Back" title="Back">${ICONS.back}</a>
         <div class="watch-bar__title">
           <strong>${title.name}</strong>
-          ${subtitle ? html`<span>${subtitle}</span>` : ''}
+          ${subtitle ? html`<span data-watch-subtitle>${subtitle}</span>` : ''}
         </div>
         <div class="watch-bar__controls">
+          ${title.mediaType === 'tv' ? html`<label class="switch" title="Play the next episode when this one ends">
+            <input type="checkbox" data-autoplay> <span class="switch__track" aria-hidden="true"></span> <span class="switch__label">Autoplay</span>
+          </label>` : ''}
           ${drawer ? html`<button class="btn btn--small btn--ghost" type="button" data-drawer-toggle aria-expanded="false" aria-controls="episode-drawer">${ICONS.list}<span>Episodes</span></button>` : ''}
-          ${next ? html`<a class="btn btn--small btn--ghost" href="${next.hash}">${ICONS.next}<span>Next episode</span></a>` : ''}
+          ${title.mediaType === 'tv' ? html`<a class="btn btn--small btn--ghost" data-next-link href="${next ? next.hash : '#/'}" ${next ? '' : html`hidden`}>${ICONS.next}<span>Next episode</span></a>` : ''}
           <label class="field watch-bar__server" title="Player not loading? Try another server.">Server
             <select data-mirror aria-label="Player server">${SERVERS.map(
               (server) => html`<option value="${server.id}">${server.label}</option>`,
@@ -278,18 +282,18 @@ function watchPage({ heading, title, subtitle, next, drawer, ctx }) {
         <p class="toast toast--note" data-server-note hidden>This server has no ads, but it can't save where you stop. Your place is kept from the other servers.</p>
         <div class="up-next" data-up-next hidden>
           <p class="up-next__label">Next episode in <span data-up-next-count>8</span>s</p>
-          <p class="up-next__title">${title.next ? title.next.label : ''}</p>
+          <p class="up-next__title" data-up-next-title>${next ? next.label : ''}</p>
           <div class="up-next__actions">
-            <a class="btn btn--small btn--play" href="${title.next ? title.next.hash : '#/'}">Play now</a>
+            <a class="btn btn--small btn--play" data-up-next-go href="${next ? next.hash : '#/'}">Play now</a>
             <button class="btn btn--small" type="button" data-up-next-cancel>Cancel</button>
           </div>
         </div>
         ${drawer ? html`<aside class="drawer" id="episode-drawer" data-drawer hidden aria-label="Episodes">
           <div class="drawer__head">
-            <h2 class="drawer__title">${drawer.heading}</h2>
+            <h2 class="drawer__title" data-drawer-title>${drawer.heading}</h2>
             <button class="icon-btn" type="button" data-drawer-close aria-label="Close episodes">${ICONS.close}</button>
           </div>
-          ${drawer.body}
+          <div data-drawer-list>${drawer.body}</div>
         </aside>` : ''}
       </div>
     </div>`,
@@ -328,6 +332,31 @@ export async function movieWatch(route, ctx) {
   });
 }
 
+/** The episode after this one, if it has aired: [season, episode] or null. */
+function nextEpisodeOf(episodes, counts, season, episode) {
+  const upcoming = episodes.find((ep) => ep.number === episode + 1);
+  if (upcoming) return upcoming.aired ? [season, episode + 1] : null;
+  if (!episodes.length) return [season, episode + 1]; // TMDB is down: let the viewer try
+  if (counts.get(season + 1)) return [season + 1, 1];
+  return null;
+}
+
+function nextLinkOf(id, next) {
+  return next ? { season: next[0], episode: next[1], hash: `#/tv/${id}/${next[0]}/${next[1]}`, label: `Season ${next[0]}, episode ${next[1]}` } : null;
+}
+
+/** Record that an episode was opened, with what comes after it. */
+function recordEpisode(ctx, show, id, season, episode, current, next) {
+  ctx.store.recordStart('tv', id, season, episode, {
+    title: show.name || 'Unknown show',
+    episodeTitle: current ? current.name : '',
+    posterPath: show.poster_path || null,
+    backdropPath: (current && current.still) || show.backdrop_path || null,
+    nextSeason: next ? next[0] : null,
+    nextEpisode: next ? next[1] : null,
+  });
+}
+
 export async function episodeWatch(route, ctx) {
   const [id, season, episode] = route.segments.slice(1).map(Number);
   if (season < 1 || episode < 1) return notFound();
@@ -340,34 +369,52 @@ export async function episodeWatch(route, ctx) {
   if (episodes.length && !current) return notFound();
 
   const counts = new Map(realSeasons(show).map((s) => [s.season_number, s.episode_count]));
-  let next = null;
-  const upcoming = episodes.find((ep) => ep.number === episode + 1);
-  if (upcoming) { if (upcoming.aired) next = [season, episode + 1]; }
-  else if (!episodes.length) next = [season, episode + 1]; // TMDB is down: let the viewer try
-  else if (counts.get(season + 1)) next = [season + 1, 1];
-
+  const next = nextEpisodeOf(episodes, counts, season, episode);
+  recordEpisode(ctx, show, id, season, episode, current, next);
   const name = show.name || 'Unknown show';
-  ctx.store.recordStart('tv', id, season, episode, {
-    title: name,
-    episodeTitle: current ? current.name : '',
-    posterPath: show.poster_path || null,
-    backdropPath: (current && current.still) || show.backdrop_path || null,
-    nextSeason: next ? next[0] : null,
-    nextEpisode: next ? next[1] : null,
-  });
 
-  const nextLink = next ? { hash: `#/tv/${id}/${next[0]}/${next[1]}`, label: `Season ${next[0]}, episode ${next[1]}` } : null;
-  return watchPage({
+  const title = { mediaType: 'tv', tmdbId: id, season, episode, name, next: nextLinkOf(id, next) };
+  const page = watchPage({
     heading: `${name} S${season} E${episode}`,
     subtitle: `S${season} E${episode}${current ? `: ${current.name}` : ''}`,
-    next: nextLink,
     drawer: episodes.length ? {
       heading: `Season ${season}`,
       body: episodeList({ showId: id, season, episodes, watched: watchedMap(ctx.store, id), current: episode, overview: false }),
     } : null,
     ctx,
-    title: { mediaType: 'tv', tmdbId: id, season, episode, name, next: nextLink },
+    title,
   });
+
+  const mount = page.mount;
+  page.mount = (root, isCurrent, wire) => {
+    // The player moved on by itself (autoplay): bring the page along with it.
+    title.onEpisodeChange = async (s, e) => {
+      const list = shapeEpisodes(await tmdb(`/tv/${id}/season/${s}`).catch(() => null));
+      if (!isCurrent() || title.season !== s || title.episode !== e) return;
+      const ep = list.find((item) => item.number === e);
+      const after = nextEpisodeOf(list, counts, s, e);
+      recordEpisode(ctx, show, id, s, e, ep, after);
+      title.next = nextLinkOf(id, after);
+
+      const subtitleEl = root.querySelector('[data-watch-subtitle]');
+      if (subtitleEl) subtitleEl.textContent = `S${s} E${e}${ep ? `: ${ep.name}` : ''}`;
+      const nextLink = root.querySelector('[data-next-link]');
+      if (nextLink) {
+        nextLink.hidden = !title.next;
+        if (title.next) nextLink.href = title.next.hash;
+      }
+      const drawerTitle = root.querySelector('[data-drawer-title]');
+      const drawerList = root.querySelector('[data-drawer-list]');
+      if (drawerTitle && drawerList && list.length) {
+        drawerTitle.textContent = `Season ${s}`;
+        drawerList.innerHTML = episodeList({ showId: id, season: s, episodes: list, watched: watchedMap(ctx.store, id), current: e, overview: false }).toString();
+      }
+      document.title = `${name} S${s} E${e} | Obit Movies`;
+      ctx.followAddress(`#/tv/${id}/${s}/${e}`);
+    };
+    return mount(root, isCurrent, wire);
+  };
+  return page;
 }
 
 // --- Watch history --------------------------------------------------------------
