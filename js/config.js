@@ -25,7 +25,8 @@ export const SERVERS = [
 ];
 
 export const COUNTRIES = {
-  US: 'United States', IN: 'India', GB: 'United Kingdom', FR: 'France',
-  DE: 'Germany', JP: 'Japan', KR: 'South Korea', CA: 'Canada',
-  AU: 'Australia', MX: 'Mexico', ES: 'Spain',
+  US: 'United States', GB: 'United Kingdom', CA: 'Canada', AU: 'Australia', IE: 'Ireland',
+  FR: 'France', DE: 'Germany', IT: 'Italy', ES: 'Spain', SE: 'Sweden', DK: 'Denmark', NO: 'Norway',
+  KR: 'South Korea', JP: 'Japan', CN: 'China', HK: 'Hong Kong', IN: 'India', TH: 'Thailand', PH: 'Philippines',
+  TR: 'Turkey', MX: 'Mexico', BR: 'Brazil', AR: 'Argentina', NG: 'Nigeria', KE: 'Kenya', ZA: 'South Africa', EG: 'Egypt',
 };

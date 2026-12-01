@@ -1,12 +1,28 @@
-# Free Movies
+# Obit Movies
 
-A static movie and series site: browse, watch, and pick up where you left off. It is plain
+A static movie and series site with a streaming-service layout: browse, watch, and pick up where you left off. It is plain
 HTML, CSS and JavaScript with no build step, so it runs on GitHub Pages as is.
 
 - **Catalogue**: titles, artwork, cast and episode lists come from [TMDB](https://www.themoviedb.org/), fetched by the visitor's browser.
 - **Player**: [VidSrc](https://vsembed.ru/vidsrc/docs/) embeds by default, with [VidCore](https://vidcore.org) as an ad-free extra server. This site hosts no video.
 - **Watch history**: saved in the visitor's browser (`localStorage`). There are no accounts, so
   history doesn't follow you to another browser or device.
+
+## What's on the site
+
+- **Home:** a featured title whose trailer plays silently after a few seconds (with a sound button),
+  then rows: Continue watching, My List, Top 10 series and movies today, Trending, Just added and more.
+- **Cards:** wide artwork. Resting the pointer on one opens a larger preview with Play, Add to My
+  List and More info, plus rating, year and genres.
+- **Details pop-up:** clicking a card opens its details over the current page, with the trailer,
+  IMDb rating, cast, genres, episodes by season and "More like this". The address gains
+  `?title=movie-603`, so Back closes it and the link can be shared.
+- **My List:** save titles with +; they get a row on the home page and their own page.
+- **Full-screen player:** the watch page is just the video with a slim bar for back, episodes,
+  next episode and server.
+- **Series and Movies pages:** a Filter button opens a panel for type, genre, country, year, rating,
+  length and language, sorted by Most favorite, Latest release, Recent update, Most rated or Top IMDb.
+- **Top IMDb:** the 250 best-rated series and movies.
 
 ## Put it on GitHub Pages
 
@@ -39,18 +55,26 @@ On the VidCore server, step 2 is limited: VidCore only reports play, pause and e
 position. The page still opens VidCore at your saved place and marks titles watched when they end,
 but it can't update where you stopped. Switch back to a VidSrc server to keep saving your place.
 
-## Filters
+## Filters and sorting
 
-The Movies, Series, genre and country lists can be filtered by decade, minimum rating, length
-(episode length for series) and original language, in any combination. Filters live in the page
-address (for example `#/movies?decade=1990&rating=7&lang=ko`), so a filtered list can be bookmarked
-or shared, and they carry over when you page through results or pick a genre. A minimum rating
-also requires enough votes (100 for movies, 50 for series) so obscure titles with a handful of votes
-don't crowd the list. Options are in `js/filters.js`.
+The Series and Movies pages have a Filter button. Choices are applied together with "Apply filters"
+and kept in the page address (for example `#/series?genre=80&country=KR&sort=latest`), so a filtered
+list can be bookmarked or shared.
 
-## Top 250 series and movies
+| Sort | What it does |
+| --- | --- |
+| Most favorite | TMDB popularity (the default) |
+| Latest release | Newest release or first-air date, up to today, with at least 10 votes |
+| Recent update | What VidSrc added most recently: new movies, or series with new episodes. Filters are checked against each title, a page of VidSrc's list at a time |
+| Most rated | Most votes on TMDB |
+| Top IMDb | Highest rated among well-voted titles (1,000+ votes for movies, 300+ for series), with each card's IMDb rating shown |
 
-The **Top 250** page has two lists, series (`#/top`) and movies (`#/top/movies`). Each ranks the 400
+A minimum rating also requires enough votes (100 for movies, 50 for series). Options are in
+`js/filters.js`.
+
+## Top IMDb series and movies
+
+The **Top IMDb** page has two lists, series (`#/top`) and movies (`#/top/movies`). Each ranks the 400
 most-rated titles of its kind on TMDB (news and talk shows left out of series) by an overall score
 out of 100:
 
@@ -91,10 +115,14 @@ Everything is in `js/config.js`:
 | `index.html` | The page shell. Every page lives behind a `#/` address. |
 | `js/app.js` | Router |
 | `js/views.js` | One function per page |
+| `js/browse.js`, `js/filters.js` | Series and Movies pages, filter panel |
+| `js/title.js`, `js/modal.js` | Title details and the pop-up |
+| `js/ui.js`, `js/preview.js` | Cards, rows, hover previews |
+| `js/trailer.js` | Silent trailers in the hero and pop-up |
+| `js/mylist.js` | My List in `localStorage` |
 | `js/player.js` | Player loading, progress saving, resume, up next |
 | `js/store.js` | Watch history in `localStorage` |
 | `js/top.js` | Top 250 ranking |
-| `js/filters.js` | List filters |
 | `js/servers.js` | Server menu, player URLs for VidSrc and VidCore |
 | `js/tmdb.js`, `js/vidsrc.js` | TMDB client; VidSrc's latest feed and title info |
 | `css/app.css`, `fonts/` | Styles and the self-hosted Archivo font (SIL Open Font License) |

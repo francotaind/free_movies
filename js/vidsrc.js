@@ -14,16 +14,33 @@ function fetchWithTimeout(url, ms) {
 
 /**
  * Ask VidSrc about one title: GET /info/{movie|tv}/{id}.json.
- * Resolves to { available: true, quality } or { available: false }, or null
+ * Resolves to { available: true, quality, imdbRating } or { available: false }, or null
  * when VidSrc can't be reached.
  */
-export async function titleInfo(mediaType, tmdbId) {
+const infoCache = new Map();
+
+export function titleInfo(mediaType, tmdbId) {
+  const key = `${mediaType}:${tmdbId}`;
+  if (!infoCache.has(key)) {
+    const request = fetchTitleInfo(mediaType, tmdbId);
+    request.then((info) => { if (!info) infoCache.delete(key); }); // retry after a failure
+    infoCache.set(key, request);
+  }
+  return infoCache.get(key);
+}
+
+async function fetchTitleInfo(mediaType, tmdbId) {
   try {
     const response = await fetchWithTimeout(`${vidsrcHost()}/info/${mediaType}/${tmdbId}.json`, 6000);
     if (response.status === 404) return { available: false };
     if (!response.ok) return null;
     const info = await response.json();
-    return { available: true, quality: typeof info.quality === 'string' ? info.quality : '' };
+    const imdb = Number(info.imdb_rating);
+    return {
+      available: true,
+      quality: typeof info.quality === 'string' ? info.quality : '',
+      imdbRating: Number.isFinite(imdb) && imdb > 0 ? imdb : null,
+    };
   } catch (error) {
     return null;
   }
@@ -68,4 +85,32 @@ export async function latestMovies(limit = 20) {
 
   try { sessionStorage.setItem(LATEST_KEY, JSON.stringify({ at: Date.now(), items })); } catch (error) { /* ignore */ }
   return items;
+}
+
+/**
+ * One page of a VidSrc "latest" feed: 'movies' (newly added movies) or
+ * 'episodes' (newly added episodes, i.e. recently updated series).
+ * Resolves to { rows: [{ id, quality, season, episode }], pages } with
+ * TMDB ids only, newest first, or null when the feed can't be read.
+ */
+export async function feedPage(feed, page = 1) {
+  try {
+    const response = await fetchWithTimeout(`${vidsrcHost()}/${feed}/latest/page-${page}.json`, 8000);
+    if (!response.ok) return null;
+    const data = await response.json();
+    const rows = [];
+    for (const row of Array.isArray(data.result) ? data.result : []) {
+      const id = parseInt(row && row.tmdb_id, 10);
+      if (!(id > 0)) continue;
+      rows.push({
+        id,
+        quality: typeof row.quality === 'string' ? row.quality : '',
+        season: parseInt(row.season, 10) || null,
+        episode: parseInt(row.episode, 10) || null,
+      });
+    }
+    return { rows, pages: Math.max(1, parseInt(data.pages, 10) || 1) };
+  } catch (error) {
+    return null;
+  }
 }

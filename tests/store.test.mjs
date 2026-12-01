@@ -241,18 +241,54 @@ test('Top 250 ranking works for movies (title and release date)', async () => {
 });
 
 test('list filters: read from the address, turned into TMDB discover parameters', async () => {
-  const { discoverParams, filterQuery, hasFilters, readFilters } = await import('../js/filters.js');
-  const f = readFilters(new URLSearchParams('decade=1990&rating=7&runtime=long&lang=ko&page=3&bogus=1'), 'movie');
-  assert.deepEqual(f, { decade: '1990', rating: '7', runtime: 'long', lang: 'ko' });
-  assert.equal(filterQuery(f), 'decade=1990&rating=7&runtime=long&lang=ko');
+  const { discoverParams, filterQuery, hasFilters, readFilters, activeCount } = await import('../js/filters.js');
+  const f = readFilters(new URLSearchParams('genre=28&country=kr&decade=1990&rating=7&runtime=long&lang=ko&sort=latest&page=3&bogus=1'), 'movie');
+  assert.deepEqual(f, { genre: '28', country: 'KR', decade: '1990', rating: '7', runtime: 'long', lang: 'ko', sort: 'latest' });
+  assert.equal(activeCount(f), 6);
+  assert.equal(filterQuery(f), 'genre=28&country=KR&decade=1990&rating=7&runtime=long&lang=ko&sort=latest');
   assert.deepEqual(discoverParams(f, 'movie'), {
+    with_genres: '28', with_origin_country: 'KR',
     'primary_release_date.gte': '1990-01-01', 'primary_release_date.lte': '1999-12-31',
-    'vote_average.gte': '7', 'vote_count.gte': 100, 'with_runtime.gte': 121, with_original_language: 'ko',
+    'vote_average.gte': '7', 'with_runtime.gte': 121, with_original_language: 'ko',
+    sort_by: 'primary_release_date.desc', 'vote_count.gte': 100,
   });
-  assert.deepEqual(discoverParams({ decade: 'old', rating: '', runtime: 'short', lang: '' }, 'tv'), {
-    'first_air_date.lte': '1949-12-31', 'with_runtime.lte': 29,
-  });
-  const junk = readFilters(new URLSearchParams('decade=1993&rating=9.9&runtime=epic&lang=xx'), 'tv');
+  const tv = discoverParams({ genre: '', country: '', decade: 'old', rating: '', runtime: 'short', lang: '', sort: 'imdb' }, 'tv');
+  assert.deepEqual(tv, { 'first_air_date.lte': '1949-12-31', 'with_runtime.lte': 29, sort_by: 'vote_average.desc', 'vote_count.gte': 300 });
+  assert.equal(discoverParams(readFilters(new URLSearchParams('sort=votes'), 'movie'), 'movie').sort_by, 'vote_count.desc');
+  const latest = discoverParams(readFilters(new URLSearchParams('sort=latest'), 'tv'), 'tv');
+  assert.ok(latest['first_air_date.lte'] <= new Date().toISOString().slice(0, 10) + 'z');
+  assert.equal(latest['vote_count.gte'], 10);
+  const junk = readFilters(new URLSearchParams('genre=abc&country=XX&decade=1993&rating=9.9&runtime=epic&lang=xx&sort=random'), 'tv');
   assert.equal(hasFilters(junk), false);
+  assert.equal(junk.sort, 'popular');
   assert.equal(filterQuery(junk), '');
+});
+
+test('Recent update filters check full TMDB details', async () => {
+  const { matchesFilters } = await import('../js/filters.js');
+  const movie = { genres: [{ id: 28 }], origin_country: ['KR'], release_date: '1997-05-01', vote_average: 7.4, runtime: 130, original_language: 'ko' };
+  const all = { genre: '28', country: 'KR', decade: '1990', rating: '7', runtime: 'long', lang: 'ko', sort: 'updated' };
+  assert.equal(matchesFilters(movie, all, 'movie'), true);
+  assert.equal(matchesFilters(movie, { ...all, genre: '35' }, 'movie'), false);
+  assert.equal(matchesFilters(movie, { ...all, decade: '2000' }, 'movie'), false);
+  assert.equal(matchesFilters(movie, { ...all, runtime: 'short' }, 'movie'), false);
+  assert.equal(matchesFilters({ ...movie, origin_country: [], production_countries: [{ iso_3166_1: 'KR' }] }, all, 'movie'), true);
+  const show = { genres: [], origin_country: ['US'], first_air_date: '1965-01-01', vote_average: 8, episode_run_time: [25], original_language: 'en' };
+  assert.equal(matchesFilters(show, { genre: '', country: 'US', decade: '1960', rating: '', runtime: 'short', lang: 'en' }, 'tv'), true);
+  assert.equal(matchesFilters(null, all, 'movie'), false);
+});
+
+test('My List: add, remove, newest first, survives bad storage', async () => {
+  const { createMyList } = await import('../js/mylist.js');
+  let t = 0;
+  const list = createMyList(fakeStorage(), () => (t += 1));
+  assert.equal(list.toggle('movie', 603, { title: 'The Matrix', posterPath: '/m.jpg' }), true);
+  assert.equal(list.toggle('tv', 1399, { title: 'Game of Thrones' }), true);
+  assert.equal(list.has('movie', 603), true);
+  assert.deepEqual(list.all().map((i) => i.title), ['Game of Thrones', 'The Matrix']);
+  assert.equal(list.toggle('movie', 603), false);
+  assert.equal(list.has('movie', 603), false);
+  list.remove('tv', 1399);
+  assert.deepEqual(list.all(), []);
+  assert.deepEqual(createMyList(fakeStorage({ 'fm:mylist:v1': '{oops' })).all(), []);
 });

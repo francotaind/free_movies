@@ -45,9 +45,41 @@ export function normalize(item, mediaType) {
     backdrop_path: item.backdrop_path || null,
     rating: Math.round((item.vote_average || 0) * 10) / 10,
     overview: item.overview || '',
+    genre_ids: item.genre_ids || (item.genres || []).map((g) => g.id),
   };
 }
 
-export function normalizeList(items, mediaType) {
-  return (items || []).map((item) => normalize(item, mediaType)).filter((entry) => entry && entry.poster_path);
+/** Normalized titles that have artwork. `need` is 'poster', 'backdrop' or 'any'. */
+export function normalizeList(items, mediaType, need = 'any') {
+  return (items || []).map((item) => normalize(item, mediaType)).filter((entry) => {
+    if (!entry) return false;
+    if (need === 'poster') return Boolean(entry.poster_path);
+    if (need === 'backdrop') return Boolean(entry.backdrop_path);
+    return Boolean(entry.poster_path || entry.backdrop_path);
+  });
+}
+
+/** Genre id -> name for movies or series (cached for the page's life by tmdb()). */
+export async function genreNames(mediaType) {
+  try {
+    const data = await tmdb(`/genre/${mediaType}/list`);
+    return new Map((data.genres || []).map((g) => [g.id, g.name]));
+  } catch (error) {
+    return new Map();
+  }
+}
+
+/** A title's trailer on YouTube, preferring official trailers. */
+export function pickTrailer(videos) {
+  const list = ((videos && videos.results) || []).filter((v) => v.site === 'YouTube' && v.key);
+  const rank = (v) => (v.type === 'Trailer' ? 0 : v.type === 'Teaser' ? 1 : 2) * 2 + (v.official ? 0 : 1);
+  list.sort((a, b) => rank(a) - rank(b));
+  return list.length && list[0].type !== 'Featurette' ? list[0].key : null;
+}
+
+/** A title's logo image (its name as artwork), preferring English. */
+export function pickLogo(images) {
+  const logos = ((images && images.logos) || []).filter((l) => l.file_path && (l.iso_639_1 === 'en' || !l.iso_639_1));
+  logos.sort((a, b) => (a.iso_639_1 === 'en' ? 0 : 1) - (b.iso_639_1 === 'en' ? 0 : 1) || (b.vote_average || 0) - (a.vote_average || 0));
+  return logos.length ? logos[0].file_path : null;
 }
