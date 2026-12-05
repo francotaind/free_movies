@@ -4,6 +4,8 @@
 //           ?autoplay=1&autonext=0&startAt=<seconds>; reports position every ~5s
 //   VidCore (https://vidcore.org)              /embed/movie/{id}, /embed/tv/{id}/{s}/{e}
 //           ?autoplay=true&startAt=<seconds>; reports only play, pause and ended
+//   2Embed  (https://www.2embed.cc)            /embed/{id}, /embedtv/{id}&s={s}&e={e},
+//           /embedtvfull/{id} (whole show); no resume, reports nothing
 import { SERVERS, VIDSRC_MIRRORS } from './config.js';
 
 const SERVER_KEY = 'fm:mirror'; // the name predates VidCore; kept so saved choices still apply
@@ -47,6 +49,13 @@ export function embedPath(mediaType, tmdbId, season, episode) {
  * itself, in the same player, so there's no Play button to press again.
  */
 export function embedUrl(server, mediaType, tmdbId, season, episode, startAt = 0, { autonext = false } = {}) {
+  if (server.provider === '2embed') {
+    // 2Embed's documented TV form puts &s= and &e= straight after the id, with no "?".
+    if (mediaType === 'movie') return `${server.host}/embed/${tmdbId}`;
+    return season && episode
+      ? `${server.host}/embedtv/${tmdbId}&s=${season}&e=${episode}`
+      : `${server.host}/embedtvfull/${tmdbId}`;
+  }
   const params = [];
   if (server.provider === 'vidcore') {
     params.push('autoplay=true');

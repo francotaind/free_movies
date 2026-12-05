@@ -40,6 +40,12 @@ function wholeNumber(value) {
  * `title` is { mediaType, tmdbId, season, episode, next: { hash, label } | null }.
  * Returns a function that stops everything when the viewer leaves the page.
  */
+// Shown under the player on servers that can't keep your place.
+const SERVER_NOTES = {
+  vidcore: "This server has no ads, but it can't save where you stop. Your place is kept from the other servers.",
+  '2embed': "This server can't save where you stop or play the next episode by itself. Your place is kept from Servers 1–3.",
+};
+
 export function mountPlayer(root, title, store) {
   let frame = root.querySelector('[data-player] iframe');
   const mirrorSelect = root.querySelector('[data-mirror]');
@@ -76,7 +82,8 @@ export function mountPlayer(root, title, store) {
     frame = fresh;
     resumeBar.hidden = startedAt === 0;
     resumeTime.textContent = clock(startedAt);
-    serverNote.hidden = server.provider !== 'vidcore';
+    serverNote.hidden = !SERVER_NOTES[server.provider];
+    serverNote.textContent = SERVER_NOTES[server.provider] || '';
     justEnded = false;
     hideUpNext();
   }
@@ -254,7 +261,7 @@ export function mountPlayer(root, title, store) {
   function onAutoplayChange() {
     setAutoplayNext(autoplayToggle.checked);
     // VidSrc reads autonext when the player loads.
-    if (server.provider !== 'vidcore') reloadInPlace();
+    if (server.provider === 'vidsrc') reloadInPlace();
   }
 
   window.addEventListener('message', onMessage);

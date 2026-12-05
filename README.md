@@ -4,7 +4,7 @@ A static movie and series site with a streaming-service layout: browse, watch, a
 HTML, CSS and JavaScript with no build step, so it runs on GitHub Pages as is.
 
 - **Catalogue**: titles, artwork, cast and episode lists come from [TMDB](https://www.themoviedb.org/), fetched by the visitor's browser.
-- **Player**: [VidSrc](https://vsembed.ru/vidsrc/docs/) embeds by default, with [VidCore](https://vidcore.org) as an ad-free extra server. This site hosts no video.
+- **Player**: [VidSrc](https://vsembed.ru/vidsrc/docs/) embeds by default, with [VidCore](https://vidcore.org) as an ad-free extra server and [2Embed](https://www.2embed.cc) (two domains) as further backups. This site hosts no video.
 - **Watch history**: saved in the visitor's browser, and in their account when signed in (Supabase), so it follows them across devices.
 
 ## What's on the site
@@ -134,7 +134,7 @@ Everything is in `js/config.js`:
 - `TMDB_API_KEY`: sent from the visitor's browser, so anyone can read it. Use a key made for this site.
 - `VIDSRC_MIRRORS`: VidSrc player hosts. The first is the default; viewers can switch on the watch
   page. If one is blocked where you are, put another first.
-- `VIDCORE_HOST` and `SERVERS`: the full Server menu, VidCore included. Remove VidCore from
+- `VIDCORE_HOST`, `TWOEMBED_HOSTS` and `SERVERS`: the full Server menu. 2Embed can't resume or report progress at all, so it only records that you opened a title. Remove VidCore from
   `SERVERS` to hide it.
 
 ## Files
@@ -154,6 +154,6 @@ Everything is in `js/config.js`:
 | `js/player.js` | Player loading, progress saving, resume, up next |
 | `js/store.js` | Watch history in `localStorage` |
 | `js/top.js` | Top 250 ranking |
-| `js/servers.js` | Server menu, player URLs for VidSrc and VidCore |
+| `js/servers.js` | Server menu, player URLs for VidSrc, VidCore and 2Embed |
 | `js/tmdb.js`, `js/vidsrc.js` | TMDB client; VidSrc's latest feed and title info |
 | `css/app.css`, `fonts/` | Styles and the self-hosted Archivo font (SIL Open Font License) |
