@@ -6,6 +6,7 @@ import { browse } from './browse.js';
 import { COUNTRIES, SERVERS } from './config.js';
 import { html } from './html.js';
 import { mountPlayer } from './player.js';
+import { watchRotation } from './rotate.js';
 import { isEpisode, minutesLeft, percent, resumeSeconds, watchHash } from './store.js';
 import { genreNames, img, normalizeList, pickLogo, pickTrailer, tmdb } from './tmdb.js';
 import { titleContent } from './title.js';
@@ -273,6 +274,9 @@ function watchPage({ heading, title, subtitle, drawer, ctx }) {
         </div>
       </header>
       <div class="player player--full" data-player>
+        <button class="watch-peek" type="button" data-watch-peek aria-label="Show controls" title="Show controls">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14"/></svg>
+        </button>
         <iframe title="${title.name} player" allowfullscreen referrerpolicy="origin"
                 allow="autoplay; fullscreen; encrypted-media; picture-in-picture"></iframe>
         <div class="toast" data-resume-bar hidden>
@@ -298,7 +302,9 @@ function watchPage({ heading, title, subtitle, drawer, ctx }) {
       </div>
     </div>`,
     mount(root) {
-      const stopPlayer = mountPlayer(root, title, ctx.store);
+      const stopPlayback = mountPlayer(root, title, ctx.store);
+      const stopRotation = watchRotation(root);
+      const stopPlayer = () => { stopRotation(); stopPlayback(); };
       const toggle = root.querySelector('[data-drawer-toggle]');
       const panel = root.querySelector('[data-drawer]');
       if (!toggle || !panel) return stopPlayer;

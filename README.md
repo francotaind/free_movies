@@ -154,6 +154,7 @@ Everything is in `js/config.js`:
 | `js/player.js` | Player loading, progress saving, resume, up next |
 | `js/store.js` | Watch history in `localStorage` |
 | `js/top.js` | Top 250 ranking |
+| `js/rotate.js` | Turning a phone sideways gives the video the whole screen |
 | `js/servers.js` | Server menu, player URLs for VidSrc, VidCore and 2Embed |
 | `js/tmdb.js`, `js/vidsrc.js` | TMDB client; VidSrc's latest feed and title info |
 | `css/app.css`, `fonts/` | Styles and the self-hosted Archivo font (SIL Open Font License) |

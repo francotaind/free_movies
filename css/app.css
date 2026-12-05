@@ -661,6 +661,29 @@ a.episode__link:hover .episode__play { opacity: 1; }
   .ranked__score { display: none; }
 }
 
+/* A phone turned sideways: the video takes the whole screen. The bar comes
+   back over the video from the small button (see js/rotate.js). */
+.watch-peek { display: none; }
+@media (orientation: landscape) and (pointer: coarse) and (max-height: 540px) {
+  .watch-bar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+    background: linear-gradient(rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.6));
+    transform: translateY(-100%); visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+  .watch-full.is-peeking .watch-bar { transform: none; visibility: visible; }
+  .watch-peek {
+    display: grid; place-items: center; position: absolute; z-index: 4;
+    top: max(0.5rem, env(safe-area-inset-top)); left: max(0.5rem, env(safe-area-inset-left));
+    width: 2.5rem; height: 2.5rem; border: 0; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.45); color: var(--text); opacity: 0.7; cursor: pointer;
+  }
+  .watch-peek:hover, .watch-peek:focus-visible { opacity: 1; }
+  .watch-peek svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .watch-full.is-peeking .watch-peek { visibility: hidden; }
+  .watch-full .toast { top: 3.5rem; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
