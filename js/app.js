@@ -2,6 +2,9 @@
 // works from any folder on a static host such as GitHub Pages. A title's
 // details open as a pop-up over the current page: the address gains
 // ?title=movie-603, so Back closes it and the link can be shared.
+import { createAccount } from './account.js';
+import * as accountViews from './accountViews.js';
+import { html } from './html.js';
 import { createModal } from './modal.js';
 import { createMyList } from './mylist.js';
 import { createPreview } from './preview.js';
@@ -9,6 +12,7 @@ import { createStore } from './store.js';
 import * as views from './views.js';
 
 const ctx = { store: createStore(window.localStorage), myList: createMyList(window.localStorage) };
+ctx.account = createAccount(ctx, { onChange: onAccountChange, onRemoteChange: onDataChange });
 const main = document.getElementById('view');
 const nav = document.querySelector('[data-nav]');
 const searchForm = document.querySelector('[data-search]');
@@ -26,6 +30,10 @@ const ROUTES = [
   [/^history$/, views.history, 'history'],
   [/^mylist$/, views.mylist, 'mylist'],
   [/^top(\/movies)?$/, views.top, 'top'],
+  [/^signin$/, accountViews.signin, ''],
+  [/^signup$/, accountViews.signup, ''],
+  [/^reset$/, accountViews.reset, ''],
+  [/^new-password$/, accountViews.newPassword, ''],
   [new RegExp(`^movie/${id}$`), views.movieDetail, 'movies'],
   [new RegExp(`^movie/${id}/watch$`), views.movieWatch, 'movies'],
   [new RegExp(`^tv/${id}$`), views.tvDetail, 'series'],
@@ -95,9 +103,10 @@ const modal = createModal({
 });
 const preview = createPreview(ctx);
 
+/** Pages that show watch history or My List, and so redraw when they change. */
 function listPage() {
   const path = parseHash().path;
-  return path === '' || path === 'mylist';
+  return path === '' || path === 'mylist' || path === 'history';
 }
 
 function refreshForList() {
@@ -130,6 +139,11 @@ async function render({ keepScroll = false, force = false } = {}) {
   const match = route.segments && ROUTES.find(([pattern]) => pattern.test(route.path));
 
   main.setAttribute('aria-busy', 'true');
+  // About to play something: check the account for a newer position first.
+  if (match && (match[1] === views.movieWatch || match[1] === views.episodeWatch) && ctx.account.user()) {
+    await Promise.race([ctx.account.refresh(), new Promise((resolve) => { setTimeout(resolve, 1500); })]);
+    if (!isCurrent()) return;
+  }
   let page;
   try {
     page = match ? await match[1](route, ctx) : views.notFound();
@@ -248,11 +262,84 @@ document.addEventListener('click', (event) => {
       ctx.store.clear();
       render({ keepScroll: true, force: true });
     }
+  } else if (action === 'sign-out') {
+    button.disabled = true;
+    ctx.account.signOut().catch(() => {}).finally(() => {
+      if (parseHash().path === '') render({ force: true });
+      else window.location.hash = '#/';
+    });
   } else if (action === 'watch-back' && inAppSteps > 1) {
     // Back to wherever you came from, like the player's back arrow on TV apps.
     event.preventDefault();
     window.history.back();
   }
+});
+
+// --- Accounts ----------------------------------------------------------------------
+
+const accountSlot = document.querySelector('[data-account-slot]');
+const AUTH_PAGES = ['signin', 'signup', 'reset', 'new-password'];
+let lastUserId = null;
+
+const SYNC_TEXT = {
+  saving: 'Saving…',
+  synced: 'History synced',
+  offline: "Offline. Changes will save when you're back online.",
+};
+
+function paintAccount() {
+  const user = ctx.account.user();
+  const open = accountSlot.querySelector('details[open]');
+  if (!user) {
+    accountSlot.innerHTML = html`<a class="btn btn--small btn--accent" href="#/signin" data-sign-in-link>Sign in</a>`.toString();
+    return;
+  }
+  const state = ctx.account.syncStatus().state;
+  accountSlot.innerHTML = html`<details class="account__menu" ${open ? html`open` : ''}>
+    <summary class="account__avatar" aria-label="Account: ${user.email}" title="${user.email}">${(user.email || '?').slice(0, 1).toUpperCase()}</summary>
+    <div class="account__panel">
+      <p class="account__email">${user.email}</p>
+      ${SYNC_TEXT[state] ? html`<p class="account__sync account__sync--${state}">${SYNC_TEXT[state]}</p>` : ''}
+      <a href="#/mylist">My List</a>
+      <a href="#/history">Watch history</a>
+      <button type="button" data-action="sign-out">Sign out</button>
+    </div>
+  </details>`.toString();
+}
+
+function onAccountChange() {
+  paintAccount();
+  const route = parseHash();
+  if (ctx.account.recovering() && route.path !== 'new-password') {
+    window.location.hash = '#/new-password'; // arrived from a password-reset link
+    return;
+  }
+  const user = ctx.account.user();
+  const userId = user ? user.id : null;
+  if (userId !== lastUserId) {
+    lastUserId = userId;
+    if (AUTH_PAGES.includes(route.path)) render({ force: true });
+    else if (listPage()) { listChanged = true; refreshForList(); }
+  }
+}
+
+/** Another device's changes arrived: redraw pages that show them. */
+function onDataChange() {
+  if (!listPage()) return;
+  listChanged = true;
+  refreshForList();
+}
+
+// Remember where people were when they choose to sign in, to take them back.
+document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-sign-in-link], a[href="#/signin"], a[href="#/signup"]')) {
+    const route = parseHash();
+    if (!AUTH_PAGES.includes(route.path)) accountViews.rememberReturn(route.hash);
+  }
+}, { capture: true });
+document.addEventListener('click', (event) => {
+  const menu = accountSlot.querySelector('details[open]');
+  if (menu && !menu.contains(event.target)) menu.open = false;
 });
 
 searchForm.addEventListener('submit', (event) => {
@@ -268,4 +355,9 @@ window.addEventListener('hashchange', () => {
 document.addEventListener('preview:closed', refreshForList);
 window.addEventListener('scroll', paintNav, { passive: true });
 inAppSteps = 1;
-render();
+// A signed-in viewer's first page waits briefly for the account's latest
+// history, so a title paused on another device resumes from the right spot.
+// Guests don't wait: init() returns at once without a saved sign-in.
+Promise.race([ctx.account.init(), new Promise((resolve) => { setTimeout(resolve, 3000); })])
+  .catch(() => {})
+  .then(() => render({ force: true }));

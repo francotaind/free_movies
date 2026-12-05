@@ -299,3 +299,51 @@ test('VidSrc autonext is on only when asked', async () => {
   assert.equal(embedUrl(vidsrc, 'tv', 1399, 1, 2, 0, { autonext: true }), 'https://vsembed.ru/embed/tv/1399/1/2?autoplay=1&autonext=1');
   assert.equal(embedUrl(vidsrc, 'movie', 603, null, null, 0, { autonext: true }), 'https://vsembed.ru/embed/movie/603?autoplay=1');
 });
+
+test('account merge: newer entries win, positions judged on their own', async () => {
+  const { createStore, combineEntries } = await import('../js/store.js');
+  let t = Date.now();
+  const store = createStore(fakeStorage(), () => (t += 1000));
+  store.recordStart('movie', 603, null, null, MATRIX);
+  store.setProgress('movie', 603, null, null, { progress: 1500, duration: 6000 });
+  const mine = store.get('movie', 603);
+
+  // Another device moved the position later.
+  const theirs = { ...mine, progress: 2400, updatedAt: mine.updatedAt + 5000, progressAt: mine.updatedAt + 5000 };
+  // Then this device merely reopened the title (newer updatedAt, old position).
+  t = mine.updatedAt + 9000;
+  store.recordStart('movie', 603, null, null, MATRIX);
+  const changed = store.merge([{ key: 'movie:603', data: theirs, updatedAt: theirs.updatedAt, deleted: false }]);
+  assert.deepEqual(changed, ['movie:603']);
+  assert.equal(store.get('movie', 603).progress, 2400, 'newer position kept');
+  assert.equal(store.get('movie', 603).updatedAt, mine.updatedAt + 10000, 'still most recently opened here');
+
+  // Nothing new: no change.
+  assert.deepEqual(store.merge([{ key: 'movie:603', data: theirs, updatedAt: theirs.updatedAt, deleted: false }]), []);
+
+  // A newer removal from elsewhere wins; an older one doesn't.
+  assert.deepEqual(store.merge([{ key: 'movie:603', data: null, updatedAt: 1, deleted: true }]), []);
+  assert.deepEqual(store.merge([{ key: 'movie:603', data: null, updatedAt: t + 99999, deleted: true }]), ['movie:603']);
+  assert.equal(store.get('movie', 603), null);
+  assert.deepEqual(store.rows().map((r) => [r.key, r.deleted]), [['movie:603', true]]);
+
+  // Local removals are kept as tombstones for the account.
+  store.recordStart('tv', 1399, 1, 1, GOT);
+  store.remove('tv:1399:1:1');
+  assert.equal(store.rowFor('tv:1399:1:1').deleted, true);
+  assert.equal(combineEntries({ a: 1, updatedAt: 5 }, { a: 1, updatedAt: 5 }), null);
+});
+
+test('change events fire for every edit, not for merges', async () => {
+  const { createStore } = await import('../js/store.js');
+  const store = createStore(fakeStorage());
+  const seen = [];
+  store.onChange((keys) => seen.push(...keys));
+  store.recordStart('movie', 603, null, null, MATRIX);
+  store.setProgress('movie', 603, null, null, { progress: 30 });
+  store.removeTitle('movie', 603);
+  store.merge([{ key: 'movie:9', data: { key: 'movie:9', mediaType: 'movie', tmdbId: 9, updatedAt: 5 }, updatedAt: 5, deleted: false }]);
+  assert.deepEqual(seen, ['movie:603', 'movie:603', 'movie:603']);
+  store.wipe();
+  assert.deepEqual(store.all(), []);
+});

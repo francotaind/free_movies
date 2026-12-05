@@ -5,8 +5,7 @@ HTML, CSS and JavaScript with no build step, so it runs on GitHub Pages as is.
 
 - **Catalogue**: titles, artwork, cast and episode lists come from [TMDB](https://www.themoviedb.org/), fetched by the visitor's browser.
 - **Player**: [VidSrc](https://vsembed.ru/vidsrc/docs/) embeds by default, with [VidCore](https://vidcore.org) as an ad-free extra server. This site hosts no video.
-- **Watch history**: saved in the visitor's browser (`localStorage`). There are no accounts, so
-  history doesn't follow you to another browser or device.
+- **Watch history**: saved in the visitor's browser, and in their account when signed in (Supabase), so it follows them across devices.
 
 ## What's on the site
 
@@ -23,6 +22,29 @@ HTML, CSS and JavaScript with no build step, so it runs on GitHub Pages as is.
 - **Series and Movies pages:** a Filter button opens a panel for type, genre, country, year, rating,
   length and language, sorted by Most favorite, Latest release, Recent update, Most rated or Top IMDb.
 - **Top IMDb:** the 250 best-rated series and movies.
+
+## Accounts (Supabase)
+
+Visitors can create an account (email and password) so their watch history and My List follow
+them across devices. Without an account everything still works and is saved in the browser.
+
+- **Where it's stored:** the Supabase project `obit-movies`, tables `watch_history` and `my_list`.
+  Row-level security lets each signed-in user read and change only their own rows; signed-out
+  visitors can't read anything. The URL and publishable key in `js/config.js` are public by design.
+- **How syncing works:** the browser copy stays the one pages read. Changes go up a few seconds
+  after they happen (and straight away when the tab closes); other devices' changes come in on
+  sign-in, every 90 seconds while the site is open, when you return to the tab, and just before
+  a video starts. Newer copies win, and a playback position is judged on its own timestamp, so
+  opening a title on a device with an old copy can't undo newer progress. Removals are kept as
+  tombstones so they reach every device.
+- **First sign-in:** anything watched or saved as a guest on that device moves into the account.
+- **Signing out:** saves anything waiting, then clears that browser's copy.
+- The Supabase library is bundled in `js/vendor/supabase.js` and only loads for people who sign in.
+
+**One-time setup in the Supabase dashboard** (Authentication → URL Configuration): set **Site URL**
+to `https://francotaind.github.io/free_movies/` and add the same address to **Redirect URLs**, so
+confirmation and password-reset emails link back to the site. Supabase's built-in email service
+only sends a few emails an hour; for real traffic, add your own SMTP under Authentication → Emails.
 
 ## Put it on GitHub Pages
 
@@ -127,6 +149,8 @@ Everything is in `js/config.js`:
 | `js/ui.js`, `js/preview.js` | Cards, rows, hover previews |
 | `js/trailer.js` | Silent trailers in the hero and pop-up |
 | `js/mylist.js` | My List in `localStorage` |
+| `js/account.js`, `js/accountViews.js` | Sign-in, sign-up, password reset |
+| `js/sync.js`, `js/changes.js` | Syncing history and My List with the account |
 | `js/player.js` | Player loading, progress saving, resume, up next |
 | `js/store.js` | Watch history in `localStorage` |
 | `js/top.js` | Top 250 ranking |

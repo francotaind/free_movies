@@ -30,3 +30,9 @@ export const COUNTRIES = {
   KR: 'South Korea', JP: 'Japan', CN: 'China', HK: 'Hong Kong', IN: 'India', TH: 'Thailand', PH: 'Philippines',
   TR: 'Turkey', MX: 'Mexico', BR: 'Brazil', AR: 'Argentina', NG: 'Nigeria', KE: 'Kenya', ZA: 'South Africa', EG: 'Egypt',
 };
+
+// Supabase keeps accounts, and each account's watch history and My List,
+// so they follow viewers across devices. The publishable key is meant to be
+// public: the database only lets each signed-in user touch their own rows.
+export const SUPABASE_URL = 'https://vnvvcutkxnyuozmbtnbr.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_LJ8GfxHzkDsnMQTnBsynMQ_lBBGKBxB';

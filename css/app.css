@@ -112,6 +112,26 @@ body.is-watching .nav, body.is-watching .footer { display: none; }
 .search input::placeholder { color: var(--muted); }
 .search input:focus { border-color: var(--text); outline: none; background: rgba(0, 0, 0, 0.75); }
 
+.account { flex: none; position: relative; }
+.account__avatar {
+  list-style: none; cursor: pointer; width: 2.3rem; height: 2.3rem; border-radius: 4px;
+  display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 800;
+}
+.account__avatar::-webkit-details-marker { display: none; }
+.account__panel {
+  position: absolute; right: 0; top: calc(100% + 0.6rem); z-index: 55; min-width: 15rem; padding: 0.5rem;
+  background: rgba(17, 19, 26, 0.98); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  display: grid;
+}
+.account__email { padding: 0.45rem 0.7rem 0.1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.account__sync { padding: 0 0.7rem 0.5rem; font-size: 0.82rem; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 0.3rem; }
+.account__sync--offline { color: var(--danger); }
+.account__panel a, .account__panel button {
+  display: block; width: 100%; text-align: left; padding: 0.5rem 0.7rem; border: 0; background: none; border-radius: 4px; cursor: pointer; font-size: 0.92rem;
+}
+.account__panel a:hover, .account__panel button:hover { background: rgba(255, 255, 255, 0.08); }
+.link { color: var(--accent); text-decoration: underline; }
+
 /* --- Buttons --------------------------------------------------------------- */
 
 .btn {
@@ -125,6 +145,8 @@ body.is-watching .nav, body.is-watching .footer { display: none; }
 .btn--play { background: var(--text); color: #111; }
 .btn--play:hover { background: rgba(243, 240, 233, 0.78); }
 .btn--small { padding: 0.4rem 0.9rem; font-size: 0.9rem; font-weight: 600; }
+.btn--accent { background: var(--accent); color: var(--accent-ink); }
+.btn--accent:hover { background: var(--accent-strong); }
 .btn--quiet { background: none; color: var(--muted); }
 .btn--quiet:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
 .btn--ghost { background: rgba(255, 255, 255, 0.1); }
@@ -545,6 +567,29 @@ a.episode__link:hover .episode__play { opacity: 1; }
 .drawer .episode__link { grid-template-columns: 1.75rem 6.5rem 1fr; gap: 0.7rem; padding: 0.7rem 0.5rem; }
 .drawer .episode__num { font-size: 1.1rem; }
 
+/* --- Sign in ------------------------------------------------------------------ */
+
+.auth { min-height: calc(100vh - var(--nav-h) - 6rem); display: grid; place-items: center; padding: 2.5rem var(--gutter) 4rem; }
+.auth__panel { width: min(100%, 28rem); padding: clamp(1.5rem, 5vw, 2.75rem); background: rgba(17, 19, 26, 0.92); border: 1px solid var(--line); border-radius: 10px; }
+.auth__title { font-size: 2.6rem; margin-bottom: 0.5rem; }
+.auth__lede { color: var(--muted); margin-bottom: 1.5rem; }
+.auth__lede strong { color: var(--text); }
+.auth__form { display: grid; gap: 1rem; }
+.auth__form [hidden] { display: none; }
+.auth__field { display: grid; gap: 0.35rem; font-size: 0.9rem; color: var(--muted); }
+.auth__field input {
+  width: 100%; padding: 0.8rem 0.9rem; font-size: 1rem; color: var(--text);
+  background: var(--raised); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 5px;
+}
+.auth__field input:focus { border-color: var(--accent); outline: none; }
+.auth__field small { font-size: 0.8rem; }
+.auth__form .btn { width: 100%; margin-top: 0.4rem; }
+.auth__status { padding: 0.7rem 0.9rem; border-radius: 5px; font-size: 0.92rem; background: rgba(255, 122, 107, 0.12); color: #ffb3aa; border-left: 3px solid var(--danger); }
+.auth__status[data-kind="success"] { background: rgba(255, 178, 36, 0.1); color: var(--text); border-left-color: var(--accent); }
+.auth__switch { margin-top: 1.1rem; color: var(--muted); font-size: 0.92rem; }
+.auth__switch a { color: var(--accent); }
+.auth__actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+
 /* --- Top IMDb list ------------------------------------------------------------ */
 
 .ranked { list-style: none; margin: 0; padding: 0; max-width: 56rem; }
@@ -587,6 +632,7 @@ a.episode__link:hover .episode__play { opacity: 1; }
   .brand { font-size: 1.5rem; }
   .search { margin-left: auto; }
   .search input { width: 9.5rem; }
+  .account { margin-left: 0.25rem; }
   .nav__links { order: 5; flex: 0 0 100%; overflow-x: auto; scrollbar-width: none; }
   .nav__links::-webkit-scrollbar { display: none; }
   .hero { height: auto; min-height: 78vh; align-items: flex-end; padding-bottom: 3rem; }

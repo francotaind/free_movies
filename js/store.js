@@ -49,7 +49,31 @@ function seconds(value) {
   return Number.isFinite(n) && n > 0 ? Math.min(n, 86400) : 0;
 }
 
+import { createEmitter, createTombstones, mergeRows } from './changes.js';
+
+const PROGRESS_FIELDS = ['progress', 'duration', 'completed', 'progressAt'];
+
+/**
+ * Merge two copies of one history entry. Details (title, artwork, what's
+ * next) come from the more recently updated copy; the position from the copy
+ * whose position moved last. Returns the merged entry, or null if the local
+ * copy is already the result.
+ */
+export function combineEntries(local, remote) {
+  const base = (remote.updatedAt || 0) > (local.updatedAt || 0) ? remote : local;
+  const progressFrom = (remote.progressAt || remote.updatedAt || 0) > (local.progressAt || local.updatedAt || 0) ? remote : local;
+  const merged = { ...base };
+  PROGRESS_FIELDS.forEach((field) => {
+    if (field in progressFrom) merged[field] = progressFrom[field];
+  });
+  merged.updatedAt = Math.max(local.updatedAt || 0, remote.updatedAt || 0);
+  const same = Object.keys({ ...merged, ...local }).every((key) => JSON.stringify(merged[key]) === JSON.stringify(local[key]));
+  return same ? null : merged;
+}
+
 export function createStore(storage, now = () => Date.now()) {
+  const changes = createEmitter();
+  const tombs = createTombstones(storage, 'fm:history:deleted:v1');
   function read() {
     try {
       const data = JSON.parse(storage.getItem(STORAGE_KEY));
@@ -99,6 +123,8 @@ export function createStore(storage, now = () => Date.now()) {
     Object.assign(entry, details, { updatedAt: now() });
     entries[key] = entry;
     write(entries);
+    tombs.drop([key]);
+    changes.emit([key]);
     return entry;
   }
 
@@ -123,28 +149,73 @@ export function createStore(storage, now = () => Date.now()) {
     const nearEnd = entry.duration > 0 && entry.progress / entry.duration >= COMPLETE_AT;
     entry.completed = Boolean(finished || nearEnd);
     entry.updatedAt = now();
+    entry.progressAt = entry.updatedAt; // when the position itself last moved (see merge)
     entries[key] = entry;
     write(entries);
+    tombs.drop([key]);
+    changes.emit([key]);
     return entry;
   }
 
-  function remove(key) {
+  function forget(keys) {
+    if (!keys.length) return;
     const entries = read();
-    delete entries[key];
+    keys.forEach((key) => delete entries[key]);
     write(entries);
+    tombs.set(keys, now());
+    changes.emit(keys);
+  }
+
+  function remove(key) {
+    if (read()[key]) forget([key]);
   }
 
   /** Forget a whole title: the movie, or every episode of a show. */
   function removeTitle(mediaType, tmdbId) {
-    const entries = read();
-    for (const [key, entry] of Object.entries(entries)) {
-      if (entry.mediaType === mediaType && entry.tmdbId === tmdbId) delete entries[key];
-    }
-    write(entries);
+    forget(Object.values(read()).filter((e) => e.mediaType === mediaType && e.tmdbId === tmdbId).map((e) => e.key));
   }
 
   function clear() {
+    forget(Object.keys(read()));
+  }
+
+  // --- For the account sync ---------------------------------------------------
+
+  /** One entry as a row for the account, or its tombstone, or null. */
+  function rowFor(key) {
+    const entry = read()[key];
+    if (entry) return { key, data: entry, updatedAt: entry.updatedAt || now(), deleted: false };
+    const at = tombs.all()[key];
+    return at ? { key, data: null, updatedAt: at, deleted: true } : null;
+  }
+
+  /** Every entry and tombstone as rows. */
+  function rows() {
+    const entries = read();
+    return [...Object.keys(entries), ...Object.keys(tombs.all()).filter((key) => !entries[key])].map(rowFor).filter(Boolean);
+  }
+
+  /**
+   * Take in rows from the account. Newer entries win, but the position is
+   * judged on its own: it comes from whichever copy moved it last, so merely
+   * opening a title on a device with an old copy can't undo newer progress.
+   * Returns the changed keys.
+   */
+  function merge(incoming) {
+    const entries = read();
+    const map = tombs.all();
+    const changed = mergeRows(entries, map, incoming, (entry) => entry.updatedAt, combineEntries);
+    if (changed.length) {
+      write(entries);
+      tombs.replace(map);
+    }
+    return changed;
+  }
+
+  /** Remove everything from this browser, without telling the account (signing out). */
+  function wipe() {
     write({});
+    tombs.clear();
   }
 
   /** Episodes of one show that have been started, newest first. */
@@ -190,5 +261,8 @@ export function createStore(storage, now = () => Date.now()) {
     return cards;
   }
 
-  return { all, get, recordStart, setProgress, remove, removeTitle, clear, episodesOf, continueWatching };
+  return {
+    all, get, recordStart, setProgress, remove, removeTitle, clear, episodesOf, continueWatching,
+    onChange: changes.on, rowFor, rows, merge, wipe,
+  };
 }

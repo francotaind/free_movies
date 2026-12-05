@@ -28,6 +28,9 @@
     <form class="search" role="search" data-search>
       <input type="search" name="q" placeholder="Search titles" aria-label="Search movies and series" required>
     </form>
+    <div class="account" data-account-slot>
+      <a class="btn btn--small btn--accent" href="#/signin" data-sign-in-link>Sign in</a>
+    </div>
   </header>
 
   <main id="view" tabindex="-1" aria-busy="true"></main>
@@ -45,7 +48,7 @@
 
   <footer class="footer">
     <p>Obit Movies hosts no video. Title information and artwork come from TMDB; playback is provided by VidSrc.
-      Your watch history is saved in this browser only.</p>
+      Your watch history is saved in this browser, and in your account when you're signed in.</p>
   </footer>
 
   <script type="module" src="js/app.js"></script>

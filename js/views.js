@@ -428,6 +428,7 @@ export function history(route, ctx) {
         <h1 class="page__title display">Watch history</h1>
         ${entries.length ? html`<button class="btn btn--small btn--quiet btn--danger" type="button" data-action="clear-history">Clear history</button>` : ''}
       </div>
+      ${ctx.account.user() ? '' : html`<p class="page__lede">Saved in this browser only. <a class="link" href="#/signin" data-sign-in-link>Sign in</a> to keep your history on every device.</p>`}
       ${entries.length ? html`<ul class="history">${entries.map((entry) => {
         const resume = resumeSeconds(entry);
         const left = minutesLeft(entry);
