@@ -52,3 +52,21 @@ export function today() {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/** The date `days` from today as YYYY-MM-DD (negative for the past). */
+export function daysFromToday(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** "2026-12-19" -> "19 Dec" (or "19 Dec 2027" when it isn't this year). */
+export function shortDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
+  if (!match) return '';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const [, year, month, day] = match;
+  const label = `${Number(day)} ${months[Number(month) - 1]}`;
+  return Number(year) === new Date().getFullYear() ? label : `${label} ${year}`;
+}

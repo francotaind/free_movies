@@ -4,6 +4,7 @@
 // ?title=movie-603, so Back closes it and the link can be shared.
 import { createAccount } from './account.js';
 import * as accountViews from './accountViews.js';
+import * as explore from './explore.js';
 import { html } from './html.js';
 import { createModal } from './modal.js';
 import { createMyList } from './mylist.js';
@@ -30,6 +31,11 @@ const ROUTES = [
   [/^history$/, views.history, 'history'],
   [/^mylist$/, views.mylist, 'mylist'],
   [/^top(\/movies)?$/, views.top, 'top'],
+  [/^anime$/, explore.anime, 'anime'],
+  [/^channels$/, explore.channels, ''],
+  [/^channel\/\d{1,7}(-[a-z0-9-]*)?$/, explore.channel, ''],
+  [/^collections$/, explore.collections, ''],
+  [new RegExp(`^collection/${id}$`), explore.collectionPage, ''],
   [/^signin$/, accountViews.signin, ''],
   [/^signup$/, accountViews.signup, ''],
   [/^reset$/, accountViews.reset, ''],

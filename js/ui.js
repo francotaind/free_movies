@@ -78,12 +78,14 @@ export function arrows(label) {
   };
 }
 
-function rowShell({ title, more, id, kind = '', body }) {
+/** A sideways-scrolling row around any cards: `kind` adds a modifier class. */
+export function rowShell({ title, more, id, kind = '', body, extra = '' }) {
   const arrow = arrows(title);
   return html`<section class="row${kind}" data-row ${id ? html`id="${id}"` : ''}>
     <div class="row__head">
       <h2 class="row__title">${title}</h2>
       ${more ? html`<a class="row__more" href="${more}">See all</a>` : ''}
+      ${extra}
     </div>
     ${arrow.prev}
     <div class="row__track" data-row-track>${body}</div>

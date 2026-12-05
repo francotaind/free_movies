@@ -5,6 +5,7 @@ import {
   activeCount, COUNTRY_OPTIONS, DECADES, discoverParams, filterQuery, hasFilters, LANGUAGES,
   matchesFilters, RATINGS, readFilters, RUNTIMES, SORT_OPTIONS, TYPES,
 } from './filters.js';
+import { provider } from './channels.js';
 import { html } from './html.js';
 import { genreNames, normalize, normalizeList, tmdb } from './tmdb.js';
 import { empty, grid, ICONS, pager } from './ui.js';
@@ -32,6 +33,7 @@ function optionGroup({ legend, name, options, value, anyLabel, forType = '', hid
 
 function panel(mediaType, filters, genres) {
   return html`<form class="filter-panel" id="filter-panel" data-filter-panel hidden aria-label="Filters">
+    ${filters.provider ? html`<input type="hidden" name="provider" value="${filters.provider}">` : ''}
     ${optionGroup({ legend: 'Type', name: 'type', options: TYPES, value: mediaType })}
     ${['movie', 'tv'].map((type) => optionGroup({
       legend: 'Genre', name: `genre-${type}`, forType: type, hidden: type !== mediaType, anyLabel: 'All genres',
@@ -55,10 +57,11 @@ function panel(mediaType, filters, genres) {
 }
 
 /** Removable chips for the filters in use, and the sort. */
-function summary(mediaType, filters, genres) {
+function summary(mediaType, filters, genres, service) {
   const chips = [];
   const without = (key) => hashFor(mediaType, { ...filters, [key]: '' });
   const add = (key, text) => chips.push(html`<a class="chip chip--remove" href="${without(key)}" aria-label="Remove filter: ${text}">${text} ${ICONS.close}</a>`);
+  if (filters.provider) add('provider', service ? `On ${service.name}` : 'Streaming service');
   if (filters.genre) add('genre', genres[mediaType].get(Number(filters.genre)) || 'Genre');
   if (filters.country) add('country', label(COUNTRY_OPTIONS, filters.country));
   if (filters.decade) add('decade', label(DECADES, filters.decade));
@@ -102,9 +105,11 @@ async function recentlyUpdated(mediaType, filters, page) {
 
 export async function browse(route, ctx, mediaType) {
   const page = pageNumber(route.query.get('page'));
-  const [movieGenres, tvGenres] = await Promise.all([genreNames('movie'), genreNames('tv')]);
-  const genres = { movie: movieGenres, tv: tvGenres };
   const filters = readFilters(route.query, mediaType);
+  const [movieGenres, tvGenres, service] = await Promise.all([
+    genreNames('movie'), genreNames('tv'), filters.provider ? provider(Number(filters.provider)).catch(() => null) : null,
+  ]);
+  const genres = { movie: movieGenres, tv: tvGenres };
   if (filters.genre && !genres[mediaType].has(Number(filters.genre))) filters.genre = '';
 
   let items;
@@ -149,7 +154,7 @@ export async function browse(route, ctx, mediaType) {
         <button class="btn btn--small filter-toggle" type="button" data-filter-toggle aria-expanded="false" aria-controls="filter-panel">
           ${ICONS.filter} Filter${count ? html` <span class="filter-toggle__count">${count}</span>` : ''}
         </button>
-        ${summary(mediaType, filters, genres)}
+        ${summary(mediaType, filters, genres, service)}
       </div>
       ${panel(mediaType, filters, genres)}
       ${results}

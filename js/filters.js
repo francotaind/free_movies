@@ -1,6 +1,7 @@
 // Filters for the movie and series lists. They live in the page address
 // (#/movies?genre=28&decade=1990&sort=latest...), so a filtered list can be
 // bookmarked or shared, and they combine freely.
+import { providerParams, region } from './channels.js';
 import { COUNTRIES } from './config.js';
 import { today } from './util.js';
 
@@ -35,7 +36,7 @@ export const SORT_OPTIONS = [
   ['votes', 'Most rated'], ['imdb', 'Top IMDb'],
 ];
 
-const FILTER_KEYS = ['genre', 'country', 'decade', 'rating', 'runtime', 'lang'];
+const FILTER_KEYS = ['genre', 'country', 'decade', 'rating', 'runtime', 'lang', 'provider'];
 
 function allowed(list, value) {
   return list.some(([key]) => key === value) ? value : '';
@@ -47,8 +48,10 @@ function allowed(list, value) {
  */
 export function readFilters(query, mediaType) {
   const genre = query.get('genre') || '';
+  const service = query.get('provider') || '';
   return {
     genre: /^\d{1,6}$/.test(genre) ? genre : '',
+    provider: /^\d{1,7}$/.test(service) ? service : '',
     country: allowed(COUNTRY_OPTIONS, (query.get('country') || '').toUpperCase()),
     decade: allowed(DECADES, query.get('decade') || ''),
     rating: allowed(RATINGS, query.get('rating') || ''),
@@ -101,6 +104,8 @@ export function discoverParams(filters, mediaType) {
     if (max) params['with_runtime.lte'] = max;
   }
   if (filters.lang) params.with_original_language = filters.lang;
+  // A streaming service ("channel"), in the viewer's country.
+  if (filters.provider) Object.assign(params, providerParams(filters.provider, region()));
 
   switch (filters.sort) {
     case 'latest': {

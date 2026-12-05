@@ -243,7 +243,7 @@ test('Top 250 ranking works for movies (title and release date)', async () => {
 test('list filters: read from the address, turned into TMDB discover parameters', async () => {
   const { discoverParams, filterQuery, hasFilters, readFilters, activeCount } = await import('../js/filters.js');
   const f = readFilters(new URLSearchParams('genre=28&country=kr&decade=1990&rating=7&runtime=long&lang=ko&sort=latest&page=3&bogus=1'), 'movie');
-  assert.deepEqual(f, { genre: '28', country: 'KR', decade: '1990', rating: '7', runtime: 'long', lang: 'ko', sort: 'latest' });
+  assert.deepEqual(f, { genre: '28', provider: '', country: 'KR', decade: '1990', rating: '7', runtime: 'long', lang: 'ko', sort: 'latest' });
   assert.equal(activeCount(f), 6);
   assert.equal(filterQuery(f), 'genre=28&country=KR&decade=1990&rating=7&runtime=long&lang=ko&sort=latest');
   assert.deepEqual(discoverParams(f, 'movie'), {
@@ -262,6 +262,27 @@ test('list filters: read from the address, turned into TMDB discover parameters'
   assert.equal(hasFilters(junk), false);
   assert.equal(junk.sort, 'popular');
   assert.equal(filterQuery(junk), '');
+  // A streaming service limits the list to what it carries in the viewer's country.
+  const onNetflix = readFilters(new URLSearchParams('provider=8&genre=35'), 'movie');
+  assert.equal(onNetflix.provider, '8');
+  assert.equal(filterQuery(onNetflix), 'genre=35&provider=8');
+  const params = discoverParams(onNetflix, 'movie');
+  assert.equal(params.with_watch_providers, '8');
+  assert.match(params.watch_region, /^[A-Z]{2}$/);
+  assert.equal(readFilters(new URLSearchParams('provider=netflix'), 'movie').provider, '');
+});
+
+test('date helpers and channel slugs', async () => {
+  const { shortDate, daysFromToday, today } = await import('../js/util.js');
+  const { slug } = await import('../js/channels.js');
+  assert.equal(daysFromToday(0), today());
+  assert.ok(daysFromToday(1) > today() && daysFromToday(-1) < today());
+  assert.equal(shortDate(`${new Date().getFullYear()}-12-19`), '19 Dec');
+  assert.equal(shortDate('2031-03-05'), '5 Mar 2031');
+  assert.equal(shortDate('soon'), '');
+  assert.equal(slug('Disney Plus'), 'disney-plus');
+  assert.equal(slug('Paramount+'), 'paramount-plus');
+  assert.equal(slug('Apple TV+'), 'apple-tv-plus');
 });
 
 test('Recent update filters check full TMDB details', async () => {

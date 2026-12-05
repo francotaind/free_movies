@@ -18,6 +18,7 @@ import {
 } from './ui.js';
 import { ago, clock } from './util.js';
 import { latestMovies } from './vidsrc.js';
+import { channelsRow, collectionsRow, comingSoon, newReleases } from './explore.js';
 
 export function failed(route) {
   return {
@@ -82,7 +83,11 @@ export async function home(route, ctx) {
     movies: '/movie/popular', series: '/tv/popular', cinemas: '/movie/now_playing', rated: '/movie/top_rated',
   };
   const keys = Object.keys(paths);
-  const answers = await Promise.all(keys.map((key) => tmdb(paths[key]).catch(() => null)));
+  const [answers, fresh, soon] = await Promise.all([
+    Promise.all(keys.map((key) => tmdb(paths[key]).catch(() => null))),
+    newReleases().catch(() => []),
+    comingSoon().catch(() => []),
+  ]);
   const data = Object.fromEntries(keys.map((key, i) => [key, (answers[i] && answers[i].results) || []]));
   if (!data.trending.length && !data.movies.length && !data.series.length) throw new Error('catalogue unavailable');
 
@@ -119,9 +124,13 @@ export async function home(route, ctx) {
       <div class="rows">
         ${continueRow(ctx.store.continueWatching())}
         ${row({ title: 'My List', items: myListItems(ctx.myList), more: '#/mylist', id: 'my-list' })}
+        <div data-channels></div>
         ${top10Row({ title: 'Top 10 series today', items: normalizeList(data.topSeries, 'tv', 'poster'), id: 'top10-series' })}
         ${row({ title: 'Trending now', items: trending, id: 'trending' })}
         <div data-just-added></div>
+        ${row({ title: 'New releases', items: fresh, more: '#/movies?sort=latest', id: 'new-releases' })}
+        ${row({ title: 'Coming soon', items: soon, id: 'coming-soon' })}
+        <div data-collections></div>
         ${row({ title: 'Popular movies', items: normalizeList(data.movies, 'movie'), more: '#/movies' })}
         ${top10Row({ title: 'Top 10 movies today', items: normalizeList(data.topMovies, 'movie', 'poster'), id: 'top10-movies' })}
         ${row({ title: 'Popular series', items: normalizeList(data.series, 'tv'), more: '#/series' })}
@@ -133,6 +142,15 @@ export async function home(route, ctx) {
       const heroEl = root.querySelector('.hero');
       if (heroEl) cleanups.push(mountTrailer(heroEl, trailerKey));
       // The VidSrc feed is slower than TMDB, so it joins the page when it arrives.
+      // Channels and film series need several lookups each, so they join when ready.
+      const fill = (selector, promise) => promise.then((markup) => {
+        const slot = root.querySelector(selector);
+        if (!isCurrent() || !slot || !markup) return;
+        slot.innerHTML = markup.toString();
+        wire(slot);
+      }).catch(() => {});
+      fill('[data-channels]', channelsRow());
+      fill('[data-collections]', collectionsRow());
       latestMovies().then((items) => {
         const slot = root.querySelector('[data-just-added]');
         if (!isCurrent() || !slot || !items.length) return;

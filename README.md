@@ -23,6 +23,20 @@ HTML, CSS and JavaScript with no build step, so it runs on GitHub Pages as is.
   length and language, sorted by Most favorite, Latest release, Recent update, Most rated or Top IMDb.
 - **Top IMDb:** the 250 best-rated series and movies.
 
+## Channels, film series, anime
+
+- **Channels & apps**: the streaming services available in the viewer's country (TMDB's watch-provider
+  data, from JustWatch), on the home page and at `#/channels`. Each channel page (`#/channel/8-netflix`)
+  has Movies and Series tabs with popular, newest, top-rated and genre rows; "See all" opens the normal
+  list with the service as a removable filter (`#/movies?provider=8`). The country is guessed from the
+  browser's language and can be changed with the Country menu (saved in this browser). Playback still
+  uses the site's own servers.
+- **Watch in order**: film series (`js/collections.js`) with each film in release order, a count of the
+  ones you've watched and a button for the next one. The list of series is kept in that file; each is a
+  TMDB collection id, looked up by name if the id ever stops matching.
+- **New releases** (out to stream or buy in the last two months) and **Coming soon** rows on the home page.
+- **Anime** (`#/anime`): Japanese animation series and films, popular, airing now, new and top rated.
+
 ## Accounts (Supabase)
 
 Visitors can create an account (email and password) so their watch history and My List follow
@@ -154,6 +168,7 @@ Everything is in `js/config.js`:
 | `js/player.js` | Player loading, progress saving, resume, up next |
 | `js/store.js` | Watch history in `localStorage` |
 | `js/top.js` | Top 250 ranking |
+| `js/channels.js`, `js/collections.js`, `js/explore.js` | Channels, Watch in order, new releases, coming soon, anime |
 | `js/rotate.js` | Turning a phone sideways gives the video the whole screen |
 | `js/servers.js` | Server menu, player URLs for VidSrc, VidCore and 2Embed |
 | `js/tmdb.js`, `js/vidsrc.js` | TMDB client; VidSrc's latest feed and title info |
