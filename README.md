@@ -173,3 +173,16 @@ Everything is in `js/config.js`:
 | `js/servers.js` | Server menu, player URLs for VidSrc, VidCore and 2Embed |
 | `js/tmdb.js`, `js/vidsrc.js` | TMDB client; VidSrc's latest feed and title info |
 | `css/app.css`, `fonts/` | Styles and the self-hosted Archivo font (SIL Open Font License) |
+
+## Android app
+
+`android/` is a small Android app that opens the live site full screen, so site changes reach it
+without a new install. On top of the site it adds true full-screen video (turned sideways on
+phones), blocks the players' pop-ups and ad redirects, keeps the screen on while a video page is
+open, sends Back through the site's own history, and shows a Try again screen when offline.
+
+GitHub builds it (`.github/workflows/android.yml`) whenever `android/` changes. Builds on `main`
+are published as a release, so the newest APK is always at
+`https://github.com/francotaind/free_movies/releases/latest/download/ObitMovies.apk`.
+To sign every build with the same key (needed for updates to install over the old version), add
+the repository secrets listed at the top of the workflow file.
